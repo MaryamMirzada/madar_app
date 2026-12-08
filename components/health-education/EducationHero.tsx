@@ -1,122 +1,157 @@
 
+import Image from "next/image";
 import Link from "next/link";
 import {
     ArrowLeft,
-    BookOpenCheck,
+    Play,
+    GraduationCap,
     HeartPulse,
-    Search,
-    ShieldCheck,
+    BookOpen,
+    Sparkles,
 } from "lucide-react";
 
 export default function EducationHero() {
     return (
-        <section className="relative overflow-hidden bg-[#FBF9F6] px-5 pb-14 pt-16 sm:px-8 lg:pb-20 lg:pt-24">
-            <div className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full bg-[#AFA0C8]/15 blur-3xl" />
-            <div className="pointer-events-none absolute -bottom-28 -left-20 h-72 w-72 rounded-full bg-[#9EB7A5]/15 blur-3xl" />
+        <section
+            dir="rtl"
+            className="relative overflow-hidden bg-[#FBF9F6] px-5 pb-14 pt-10 sm:px-8 sm:pb-20 sm:pt-14"
+        >
+            {/* Background Decoration */}
+            <div className="pointer-events-none absolute -left-24 top-10 h-72 w-72 rounded-full bg-[#AFA0C8]/10 blur-3xl" />
+            <div className="pointer-events-none absolute -right-20 bottom-0 h-64 w-64 rounded-full bg-[#9EB7A5]/10 blur-3xl" />
 
-            <div className="relative mx-auto grid max-w-7xl items-center gap-12 lg:grid-cols-[1.1fr_0.9fr]">
-                <div className="max-w-2xl">
-                    <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-[#AFA0C8]/40 bg-white/80 px-4 py-2 text-sm font-medium text-[#62527A]">
-                        <BookOpenCheck size={17} />
-                        <span>مرکز آموزش صحت مادر و کودک</span>
-                    </div>
+            <div className="relative mx-auto max-w-[1250px]">
 
-                    <h1 className="text-3xl font-extrabold leading-[1.65] text-[#302B36] sm:text-4xl lg:text-5xl">
-                        آگاهی بیشتر،
-                        <span className="block text-[#62527A]">
-                            مراقبت بهتر
-                        </span>
-                    </h1>
+                {/* Main Hero */}
+                <div className="grid items-center gap-10 lg:grid-cols-[0.9fr_1.1fr] lg:gap-14">
 
-                    <p className="mt-5 max-w-xl text-base leading-9 text-[#756E79] sm:text-lg">
-                        با آموزش‌های صحی معتبر و کاربردی، از دوران بارداری
-                        تا ولادت، شیردهی و مراقبت از کودک همراه شما هستیم.
-                        قدم‌به‌قدم برای سلامت مادر و آینده‌ای سالم‌تر.
-                    </p>
+                    {/* Content */}
+                    <div className="order-2 lg:order-1">
 
-                    <div className="mt-8 flex flex-wrap gap-3">
-                        <Link
-                            href="#video-library"
-                            className="inline-flex items-center gap-2 rounded-xl bg-[#62527A] px-6 py-3.5 text-sm font-bold text-white transition hover:bg-[#514265]"
-                        >
-                            مشاهده آموزش‌ها
-                            <ArrowLeft size={18} />
-                        </Link>
-
-                        <Link
-                            href="#education-categories"
-                            className="inline-flex items-center gap-2 rounded-xl border border-[#62527A]/20 bg-white px-6 py-3.5 text-sm font-bold text-[#62527A] transition hover:border-[#62527A] hover:bg-[#62527A]/5"
-                        >
-                            دسته‌بندی موضوعات
-                        </Link>
-                    </div>
-
-                    <div className="mt-9 flex flex-wrap items-center gap-x-7 gap-y-4 border-t border-[#302B36]/10 pt-6">
-                        <div className="flex items-center gap-2 text-sm text-[#756E79]">
-                            <ShieldCheck size={19} className="text-[#9EB7A5]" />
-                            آموزش‌های آگاهی‌بخش
+                        <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-[#AFA0C8]/30 bg-white px-4 py-2 text-xs font-bold text-[#62527A] shadow-sm">
+                            <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#62527A]/10">
+                                <GraduationCap size={16} />
+                            </span>
+                            مرکز آموزش ویدیویی مادر
                         </div>
 
-                        <div className="flex items-center gap-2 text-sm text-[#756E79]">
-                            <HeartPulse size={19} className="text-[#9EB7A5]" />
-                            سلامت مادر و کودک
+                        <h1 className="max-w-[570px] text-[30px] font-black leading-[1.7] tracking-tight text-[#302B36] sm:text-4xl lg:text-[46px]">
+                            آگاهی امروز،
+                            <span className="block text-[#62527A]">
+                                مراقبت بهتر فردا
+                            </span>
+                        </h1>
+
+                        <p className="mt-5 max-w-[490px] text-sm leading-8 text-[#827B88] sm:text-base">
+                            با آموزش‌های ویدیویی معتبر درباره دوران بارداری،
+                            زایمان، تغذیه، شیردهی و مراقبت از نوزاد آشنا شوید.
+                            قدم‌به‌قدم یاد بگیرید چگونه از سلامت خود و کودکتان
+                            بهتر مراقبت کنید.
+                        </p>
+
+                        {/* Features */}
+                        <div className="mt-7 flex flex-wrap gap-3">
+                            <div className="flex items-center gap-2 rounded-xl bg-white px-3 py-2.5 text-xs font-semibold text-[#62527A] shadow-sm ring-1 ring-[#AFA0C8]/15">
+                                <BookOpen size={16} />
+                                آموزش‌های کاربردی
+                            </div>
+
+                            <div className="flex items-center gap-2 rounded-xl bg-white px-3 py-2.5 text-xs font-semibold text-[#62527A] shadow-sm ring-1 ring-[#AFA0C8]/15">
+                                <HeartPulse size={16} />
+                                سلامت مادر و کودک
+                            </div>
+                        </div>
+
+                        {/* CTA */}
+                        <div className="mt-8 flex flex-wrap items-center gap-4">
+                            <Link
+                                href="#video-library"
+                                className="group inline-flex items-center gap-3 rounded-xl bg-[#62527A] px-6 py-3.5 text-sm font-bold text-white shadow-lg shadow-[#62527A]/15 transition duration-300 hover:-translate-y-1 hover:bg-[#514265]"
+                            >
+                                شروع یادگیری
+                                <ArrowLeft
+                                    size={18}
+                                    className="transition-transform group-hover:-translate-x-1"
+                                />
+                            </Link>
+
+                            <div className="flex items-center gap-2 text-xs text-[#827B88]">
+                                <Sparkles size={16} className="text-[#AFA0C8]" />
+                                یادگیری آسان و گام‌به‌گام
+                            </div>
                         </div>
                     </div>
-                </div>
 
-                <div className="relative mx-auto w-full max-w-lg">
-                    <div className="absolute -inset-4 rounded-[2rem] bg-[#AFA0C8]/15 blur-2xl" />
+                    {/* Visual */}
+                    <div className="relative order-1 mx-auto w-full max-w-[620px] lg:order-2">
 
-                    <div className="relative overflow-hidden rounded-[2rem] border border-white bg-white p-3 shadow-[0_20px_60px_rgba(48,43,54,0.09)]">
-                        <div className="relative flex min-h-[330px] flex-col justify-between overflow-hidden rounded-[1.5rem] bg-[#62527A] p-7 text-white sm:min-h-[390px] sm:p-9">
-                            <div className="absolute -left-16 -top-16 h-56 w-56 rounded-full border border-white/10" />
-                            <div className="absolute -bottom-20 -right-12 h-64 w-64 rounded-full border border-white/10" />
+                        {/* Decorative Shape */}
+                        <div className="absolute -right-4 -top-4 h-28 w-28 rounded-[30px] border border-[#AFA0C8]/35 sm:-right-6 sm:-top-6 sm:h-36 sm:w-36" />
 
-                            <div className="relative">
-                                <span className="text-xs font-medium tracking-wide text-white/70">
-                                    MADAR HEALTH EDUCATION
-                                </span>
+                        <div className="relative overflow-hidden rounded-[30px] bg-[#EAE5EC] shadow-[0_22px_55px_rgba(48,43,54,0.12)]">
+                            <div className="relative aspect-[5/4]">
+                                <Image
+                                    src="/images/education-hero.jpg"
+                                    alt="آموزش سلامت مادر و کودک"
+                                    fill
+                                    priority
+                                    sizes="(max-width: 1024px) 100vw, 55vw"
+                                    className="object-cover"
+                                />
 
-                                <h2 className="mt-6 text-2xl font-bold leading-[1.8] sm:text-3xl">
-                                    دانش صحی،
-                                    <br />
-                                    همراه هر مادر
-                                </h2>
+                                <div className="absolute inset-0 bg-gradient-to-t from-[#302B36]/35 via-transparent to-transparent" />
 
-                                <p className="mt-3 max-w-xs text-sm leading-8 text-white/75">
-                                    یادگیری موضوعات مهم صحی برای مراقبت آگاهانه
-                                    از خود و فرزندتان.
+                                {/* Play Button */}
+                                <a
+                                    href="#video-library"
+                                    aria-label="مشاهده آموزش‌های ویدیویی"
+                                    className="absolute inset-0 flex items-center justify-center"
+                                >
+                                    <span className="flex h-[70px] w-[70px] items-center justify-center rounded-full border border-white/70 bg-white/90 text-[#62527A] shadow-2xl backdrop-blur-sm transition duration-300 hover:scale-110">
+                                        <Play
+                                            size={27}
+                                            fill="currentColor"
+                                            className="mr-1"
+                                        />
+                                    </span>
+                                </a>
+
+                                {/* Image Caption */}
+                                <div className="absolute bottom-5 right-5 left-5 flex items-center justify-between gap-3 text-white">
+                                    <div>
+                                        <p className="text-sm font-extrabold">
+                                            آموزش برای زندگی سالم‌تر
+                                        </p>
+                                        <p className="mt-1 text-[11px] text-white/80">
+                                            همراه مادر از بارداری تا مراقبت از کودک
+                                        </p>
+                                    </div>
+
+                                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/25 bg-white/15 backdrop-blur-md">
+                                        <HeartPulse size={21} />
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* Floating Information Card */}
+                        <div className="absolute -bottom-6 -left-2 flex items-center gap-3 rounded-2xl border border-[#AFA0C8]/20 bg-white p-3.5 shadow-[0_12px_35px_rgba(48,43,54,0.10)] sm:-left-5 sm:p-4">
+                            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#9EB7A5]/20 text-[#587360]">
+                                <GraduationCap size={22} />
+                            </div>
+
+                            <div>
+                                <p className="text-xs font-extrabold text-[#302B36]">
+                                    یادگیری آگاهانه
+                                </p>
+                                <p className="mt-1 text-[10px] text-[#827B88]">
+                                    برای مادر و کودک
                                 </p>
                             </div>
+                        </div>
 
-                            <div className="relative mt-10 flex items-center justify-between rounded-2xl border border-white/15 bg-white/10 p-4 backdrop-blur-sm">
-                                <div>
-                                    <p className="text-sm font-bold">
-                                        از بارداری تا مراقبت کودک
-                                    </p>
-                                    <p className="mt-1 text-xs text-white/65">
-                                        آموزش در تمام مراحل مادری
-                                    </p>
-                                </div>
-                                <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-white/15">
-                                    <HeartPulse size={23} />
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div className="absolute -bottom-5 -right-3 hidden items-center gap-3 rounded-2xl border border-[#302B36]/5 bg-white px-4 py-3 shadow-lg sm:flex">
-                        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#9EB7A5]/20 text-[#627E69]">
-                            <BookOpenCheck size={21} />
-                        </div>
-                        <div>
-                            <p className="text-sm font-bold text-[#302B36]">
-                                یادگیری آسان
-                            </p>
-                            <p className="text-xs text-[#89828D]">
-                                آموزش‌های کاربردی و ساده
-                            </p>
-                        </div>
+                        {/* Decorative Dot */}
+                        <div className="absolute -bottom-5 right-10 h-3 w-3 rounded-full bg-[#AFA0C8]" />
                     </div>
                 </div>
             </div>
