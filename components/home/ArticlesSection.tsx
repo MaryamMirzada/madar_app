@@ -2,41 +2,13 @@
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowLeft, Clock3 } from "lucide-react";
-
-const articles = [
-    {
-        id: 1,
-        category: "مراقبت‌های دوران بارداری",
-        title: "مراقبت‌های ساده در دوران بارداری",
-        description:
-            "چند گام روزانه برای آگاهی بیشتر و مراقبت بهتر از خود در بارداری.",
-        readTime: "۵ دقیقه مطالعه",
-        image: "/images/pregnant_mom.svg",
-        href: "/articles",
-    },
-    {
-        id: 2,
-        category: "علایم خطر در بارداری",
-        title: "کدام نشانه‌ها به رسیدگی فوری نیاز دارند؟",
-        description:
-            "نشانه‌هایی را بشناسید که نباید برای بررسی آن‌ها منتظر بمانید.",
-        readTime: "۴ دقیقه مطالعه",
-        image: "/images/pregnant_mom.svg",
-        href: "/articles",
-    },
-    {
-        id: 3,
-        category: "آمادگی برای زایمان",
-        title: "آماده شدن برای روز زایمان",
-        description:
-            "برای رفتن به مرکز صحی و گفت‌وگو با تیم مراقبت آماده شوید.",
-        readTime: "۶ دقیقه مطالعه",
-        image: "/images/pregnant_mom.svg",
-        href: "/articles",
-    },
-];
+import { articles } from "../../app/data/articles";
 
 export default function ArticlesSection() {
+    const featuredArticles = articles
+        .filter((article) => article.featured)
+        .slice(0, 3);
+
     return (
         <section className="bg-[#FBF9F6] px-5 py-16 sm:px-8 sm:py-20 lg:py-24">
             <div className="mx-auto max-w-[1200px]">
@@ -47,7 +19,7 @@ export default function ArticlesSection() {
                     className="mb-9 flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between"
                 >
                     <div>
-                        <span className="mb-3 block text-sm font-semibold text-[#8B7A9D]">
+                        <span className="mb-3 block text-sm font-semibold text-[#62527A]">
                             برای مطالعه بیشتر
                         </span>
 
@@ -77,12 +49,12 @@ export default function ArticlesSection() {
                     </Link>
                 </div>
 
-                {/* Articles Grid */}
+                {/* Featured Articles */}
                 <div
                     dir="rtl"
                     className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 lg:gap-6"
                 >
-                    {articles.map((article) => (
+                    {featuredArticles.map((article) => (
                         <article
                             key={article.id}
                             className="
@@ -98,22 +70,34 @@ export default function ArticlesSection() {
                         >
                             {/* Article Image */}
                             <Link
-                                href={article.href}
-                                className="relative mx-4 mt-4 block aspect-[16/9] overflow-hidden rounded-[15px] bg-[#F0ECF5]"
+                                href={`/articles/${article.slug}`}
+                                className="
+                                    relative mx-4 mt-4 block
+                                    aspect-[16/9] overflow-hidden
+                                    rounded-[15px] bg-[#F0ECF5]
+                                "
                             >
                                 <Image
                                     src={article.image}
-                                    alt={article.title}
+                                    alt={article.imageAlt}
                                     fill
                                     sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
-                                    className="object-cover transition-transform duration-500 group-hover:scale-105"
+                                    className="
+                                        object-cover
+                                        transition-transform duration-500
+                                        group-hover:scale-105
+                                    "
                                 />
                             </Link>
 
                             {/* Article Content */}
                             <div className="flex flex-1 flex-col px-5 pb-5 pt-4 sm:px-6">
 
-                                <span className="mb-3 w-fit rounded-full bg-[#EDF3EE] px-3 py-1.5 text-[11px] font-semibold text-[#617B68]">
+                                <span className="
+                                    mb-3 w-fit rounded-full
+                                    bg-[#EDF3EE] px-3 py-1.5
+                                    text-[11px] font-semibold text-[#617B68]
+                                ">
                                     {article.category}
                                 </span>
 
@@ -127,10 +111,10 @@ export default function ArticlesSection() {
                                 </h3>
 
                                 <p className="
-                                    mt-2 text-sm leading-[2]
+                                    mt-2 line-clamp-3 text-sm leading-[2]
                                     text-[#827B88]
                                 ">
-                                    {article.description}
+                                    {article.excerpt}
                                 </p>
 
                                 {/* Read Time */}
@@ -139,13 +123,13 @@ export default function ArticlesSection() {
                                     text-xs text-[#96909A]
                                 ">
                                     <Clock3 size={15} />
-                                    <span>{article.readTime}</span>
+                                    <span>{article.readTime} دقیقه مطالعه</span>
                                 </div>
 
                                 {/* Read More */}
                                 <div className="mt-auto pt-5">
                                     <Link
-                                        href={article.href}
+                                        href={`/articles/${article.slug}`}
                                         className="
                                             flex items-center justify-between
                                             border-t border-[#F0ECF5]
@@ -156,15 +140,27 @@ export default function ArticlesSection() {
                                         "
                                     >
                                         <span>مطالعه مقاله</span>
+
                                         <ArrowLeft
                                             size={17}
-                                            className="transition-transform duration-200 group-hover:-translate-x-1"
+                                            className="
+                                                transition-transform duration-200
+                                                group-hover:-translate-x-1
+                                            "
                                         />
                                     </Link>
                                 </div>
                             </div>
                         </article>
                     ))}
+
+                    {featuredArticles.length === 0 && (
+                        <div className="col-span-full rounded-2xl border border-[#EAE5EC] bg-white p-8 text-center">
+                            <p className="text-sm text-[#827B88]">
+                                در حال حاضر مقاله پیشنهادی موجود نیست.
+                            </p>
+                        </div>
+                    )}
                 </div>
             </div>
         </section>
