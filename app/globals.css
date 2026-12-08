@@ -1,0 +1,101 @@
+@import "tailwindcss";
+:root {
+  /* =================================
+     BRAND COLORS
+  ================================= */
+
+  --color-primary: #62527A;
+  --color-background: #FBF9F6;
+  --color-text: #302B36;
+  --color-accent: #AFA0C8;
+  --color-health: #9EB7A5;
+
+  /* =================================
+     SURFACE COLORS
+  ================================= */
+
+  --color-white: #FFFFFF;
+  --color-surface: #FFFFFF;
+  --color-surface-soft: #F5F1F7;
+  --color-border: #EAE5EC;
+  --color-muted: #827B88;
+
+  /* =================================
+     INTERACTIVE COLORS
+  ================================= */
+
+  --color-primary-hover: #514265;
+  --color-primary-light: #F0ECF5;
+  --color-health-light: #EDF3EE;
+  --color-accent-light: #F4F0F8;
+
+  /* =================================
+     TYPOGRAPHY
+  ================================= */
+
+  --font-persian: "Vazirmatn", Tahoma, sans-serif;
+
+  --font-size-xs: 12px;
+  --font-size-sm: 14px;
+  --font-size-base: 16px;
+  --font-size-lg: 18px;
+  --font-size-xl: 22px;
+  --font-size-2xl: 28px;
+  --font-size-3xl: 36px;
+  --font-size-4xl: 44px;
+
+  --font-weight-regular: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+  --font-weight-bold: 700;
+  --font-weight-extrabold: 800;
+
+  /* =================================
+     SPACING
+  ================================= */
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+  --space-16: 64px;
+  --space-20: 80px;
+
+  /* =================================
+     BORDER RADIUS
+  ================================= */
+
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 24px;
+  --radius-full: 9999px;
+
+  /* =================================
+     SHADOWS
+  ================================= */
+
+  --shadow-sm: 0 2px 8px rgba(48, 43, 54, 0.04);
+  --shadow-md: 0 4px 20px rgba(48, 43, 54, 0.05);
+  --shadow-lg: 0 12px 32px rgba(48, 43, 54, 0.08);
+
+  /* =================================
+     LAYOUT
+  ================================= */
+
+  --container-width: 1200px;
+  --header-height: 76px;
+  --section-spacing: 80px;
+
+  /* =================================
+     TRANSITIONS
+  ================================= */
+
+  --transition-fast: 150ms ease;
+  --transition-normal: 250ms ease;
+}
