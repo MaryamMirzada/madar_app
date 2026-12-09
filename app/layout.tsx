@@ -1,32 +1,25 @@
 
 import type { Metadata } from "next";
+import ConditionalAppShell from "@/components/layout/ConditionalAppShell";
 import "./globals.css";
 
-import Navbar from "@/components/layout/Navbar";
-import Footer from "@/components/layout/Footer";
-
 export const metadata: Metadata = {
-  title: {
-    default: "مادر | همراه سلامت مادران",
-    template: "%s | مادر",
-  },
-  description: "همراه آگاهی و سلامت مادر و کودک",
+    title: "مادر | همراه سلامت مادر و کودک",
+    description: "آگاهی و مراقبت از مادر و کودک",
 };
 
 export default function RootLayout({
-  children,
+    children,
 }: Readonly<{
-  children: React.ReactNode;
+    children: React.ReactNode;
 }>) {
-  return (
-    <html lang="fa-AF" dir="rtl">
-      <body>
-        <Navbar />
-
-        {children}
-
-        <Footer />
-      </body>
-    </html>
-  );
+    return (
+        <html lang="fa" dir="rtl">
+            <body>
+                <ConditionalAppShell>
+                    {children}
+                </ConditionalAppShell>
+            </body>
+        </html>
+    );
 }

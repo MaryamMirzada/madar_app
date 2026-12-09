@@ -7,7 +7,6 @@ import {
     ArrowLeft,
     Baby,
     BookOpen,
-    Clock3,
     Heart,
     Hospital,
     Milk,
@@ -16,9 +15,10 @@ import {
     ShieldAlert,
     Syringe,
     X,
-    Sparkles,
+    Apple,
+    Brain,
+    Users,
     Video,
-    ChevronLeft,
 } from "lucide-react";
 
 import {
@@ -35,6 +35,9 @@ const iconMap = {
     Hospital,
     Syringe,
     ShieldAlert,
+    Apple,
+    Brain,
+    Users,
 };
 
 export default function VideoLearningCenter() {
@@ -43,10 +46,6 @@ export default function VideoLearningCenter() {
     const [activeVideo, setActiveVideo] = useState<
         (typeof educationVideos)[number] | null
     >(null);
-
-    const featuredVideos = educationVideos.filter(
-        (video) => video.featured
-    );
 
     const filteredVideos = useMemo(() => {
         const query = searchQuery.trim().toLowerCase();
@@ -64,15 +63,6 @@ export default function VideoLearningCenter() {
         });
     }, [selectedCategory, searchQuery]);
 
-    const selectCategory = (categoryId: string) => {
-        setSelectedCategory(categoryId);
-
-        document.getElementById("video-library")?.scrollIntoView({
-            behavior: "smooth",
-            block: "start",
-        });
-    };
-
     const getCategoryTitle = (categoryId: string) =>
         educationVideoCategories.find(
             (category) => category.id === categoryId
@@ -82,36 +72,27 @@ export default function VideoLearningCenter() {
         <div dir="rtl" className="bg-[#FBF9F6]">
 
             {/* Categories */}
-            <section className="px-5 py-14 sm:px-8 lg:py-20">
-                <div className="mx-auto max-w-[1250px]">
+            <section className="px-5 py-12 sm:px-8">
+                <div className="mx-auto max-w-[1200px]">
 
-                    <div className="mb-9 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-                        <div>
-                            <div className="mb-3 inline-flex items-center gap-2 text-xs font-bold text-[#62527A]">
-                                <span className="h-2 w-2 rounded-full bg-[#9EB7A5]" />
-                                مرکز آموزش مادر
-                            </div>
+                    <div className="mb-7">
+                        <span className="text-xs font-bold text-[#62527A]">
+                            مرکز آموزش مادر
+                        </span>
 
-                            <h2 className="text-2xl font-black text-[#302B36] sm:text-3xl">
-                                از کجا یادگیری را شروع کنیم؟
-                            </h2>
+                        <h2 className="mt-2 text-2xl font-black text-[#302B36] sm:text-3xl">
+                            موضوعات آموزشی
+                        </h2>
 
-                            <p className="mt-3 max-w-[600px] text-sm leading-8 text-[#827B88]">
-                                موضوع مورد نظر خود را انتخاب کنید و با آموزش‌های
-                                ویدیویی، دانش خود را درباره سلامت مادر و کودک افزایش دهید.
-                            </p>
-                        </div>
-
-                        <div className="flex items-center gap-2 text-xs text-[#827B88]">
-                            <Video size={17} className="text-[#62527A]" />
-                            {educationVideos.length} آموزش در کتابخانه
-                        </div>
+                        <p className="mt-2 text-sm leading-7 text-[#827B88]">
+                            موضوع مورد نظر خود را انتخاب کنید و آموزش‌های مرتبط را ببینید.
+                        </p>
                     </div>
 
                     <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
                         {educationVideoCategories
                             .filter((category) => category.id !== "all")
-                            .map((category, index) => {
+                            .map((category) => {
                                 const Icon =
                                     iconMap[category.icon as keyof typeof iconMap] ??
                                     BookOpen;
@@ -126,56 +107,44 @@ export default function VideoLearningCenter() {
                                 return (
                                     <button
                                         key={category.id}
-                                        onClick={() => selectCategory(category.id)}
-                                        className={`group relative flex min-h-[165px] flex-col justify-between overflow-hidden rounded-[22px] border p-4 text-right transition-all duration-300 sm:min-h-[185px] sm:p-5 ${isActive
-                                                ? "border-[#62527A] bg-[#62527A] shadow-lg shadow-[#62527A]/15"
-                                                : "border-[#EAE5EC] bg-white hover:-translate-y-1 hover:border-[#AFA0C8] hover:shadow-lg hover:shadow-[#302B36]/5"
+                                        onClick={() =>
+                                            setSelectedCategory(
+                                                isActive ? "all" : category.id
+                                            )
+                                        }
+                                        className={`rounded-2xl border p-4 text-right transition-all duration-200 ${isActive
+                                                ? "border-[#62527A] bg-[#62527A] text-white"
+                                                : "border-[#EAE5EC] bg-white text-[#302B36] hover:border-[#AFA0C8] hover:shadow-sm"
                                             }`}
                                     >
-                                        <span className={`absolute -left-7 -top-8 h-24 w-24 rounded-full transition ${isActive
-                                                ? "bg-white/5"
-                                                : "bg-[#62527A]/[0.035] group-hover:bg-[#62527A]/[0.07]"
-                                            }`} />
-
-                                        <div className="relative flex w-full items-center justify-between">
-                                            <span className={`flex h-11 w-11 items-center justify-center rounded-2xl transition ${isActive
-                                                    ? "bg-white/15 text-white"
-                                                    : "bg-[#F0ECF5] text-[#62527A] group-hover:bg-[#62527A] group-hover:text-white"
-                                                }`}>
-                                                <Icon size={22} />
+                                        <div className="flex items-center justify-between">
+                                            <span
+                                                className={`flex h-10 w-10 items-center justify-center rounded-xl ${isActive
+                                                        ? "bg-white/15 text-white"
+                                                        : "bg-[#F0ECF5] text-[#62527A]"
+                                                    }`}
+                                            >
+                                                <Icon size={20} />
                                             </span>
 
-                                            <span className={`text-[10px] font-bold ${isActive
-                                                    ? "text-white/65"
+                                            <span className={`text-xs ${isActive
+                                                    ? "text-white/70"
                                                     : "text-[#AFA0C8]"
                                                 }`}>
-                                                {String(index + 1).padStart(2, "0")}
+                                                {count} ویدیو
                                             </span>
                                         </div>
 
-                                        <div className="relative mt-5">
-                                            <h3 className={`text-sm font-extrabold leading-7 sm:text-base ${isActive
-                                                    ? "text-white"
-                                                    : "text-[#302B36]"
-                                                }`}>
-                                                {category.title}
-                                            </h3>
+                                        <h3 className="mt-4 text-sm font-extrabold">
+                                            {category.title}
+                                        </h3>
 
-                                            <p className={`mt-1 text-xs leading-6 ${isActive
-                                                    ? "text-white/70"
-                                                    : "text-[#96909A]"
-                                                }`}>
-                                                {category.description}
-                                            </p>
-
-                                            <div className={`mt-3 flex items-center justify-between border-t pt-3 text-xs ${isActive
-                                                    ? "border-white/15 text-white/80"
-                                                    : "border-[#F0ECF5] text-[#62527A]"
-                                                }`}>
-                                                <span>{count} ویدیو</span>
-                                                <ArrowLeft size={15} className="transition group-hover:-translate-x-1" />
-                                            </div>
-                                        </div>
+                                        <p className={`mt-1 text-xs leading-6 ${isActive
+                                                ? "text-white/70"
+                                                : "text-[#96909A]"
+                                            }`}>
+                                            {category.description}
+                                        </p>
                                     </button>
                                 );
                             })}
@@ -183,251 +152,135 @@ export default function VideoLearningCenter() {
                 </div>
             </section>
 
-            {/* Featured Videos */}
-            <section className="border-y border-[#EAE5EC] bg-white px-5 py-14 sm:px-8 lg:py-20">
-                <div className="mx-auto max-w-[1250px]">
-
-                    <div className="mb-9 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-                        <div>
-                            <div className="mb-3 flex items-center gap-2 text-xs font-bold text-[#62527A]">
-                                <Sparkles size={16} />
-                                انتخاب‌های پیشنهادی
-                            </div>
-
-                            <h2 className="text-2xl font-black text-[#302B36] sm:text-3xl">
-                                آموزش‌های منتخب
-                            </h2>
-
-                            <p className="mt-3 text-sm leading-7 text-[#827B88]">
-                                برای شروع، این آموزش‌های کاربردی را تماشا کنید.
-                            </p>
-                        </div>
-
-                        <button
-                            onClick={() => {
-                                setSelectedCategory("all");
-                                document.getElementById("video-library")?.scrollIntoView({
-                                    behavior: "smooth",
-                                });
-                            }}
-                            className="group flex w-fit items-center gap-2 text-sm font-bold text-[#62527A] transition hover:text-[#514265]"
-                        >
-                            مشاهده تمام آموزش‌ها
-                            <ArrowLeft size={17} className="transition group-hover:-translate-x-1" />
-                        </button>
-                    </div>
-
-                    {featuredVideos.length > 0 ? (
-                        <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-                            {featuredVideos.map((video) => (
-                                <article
-                                    key={video.id}
-                                    className="group overflow-hidden rounded-[24px] border border-[#EAE5EC] bg-[#FBF9F6] transition duration-300 hover:-translate-y-1 hover:shadow-[0_15px_40px_rgba(48,43,54,0.07)]"
-                                >
-                                    <button
-                                        onClick={() => setActiveVideo(video)}
-                                        className="block w-full text-right"
-                                    >
-                                        <div className="relative aspect-video overflow-hidden bg-[#EAE5EC]">
-                                            <img
-                                                src={`https://img.youtube.com/vi/${video.youtubeId}/hqdefault.jpg`}
-                                                alt={video.title}
-                                                loading="lazy"
-                                                className="h-full w-full object-cover transition duration-700 group-hover:scale-105"
-                                            />
-
-                                            <div className="absolute inset-0 flex items-center justify-center bg-[#302B36]/10 transition group-hover:bg-[#302B36]/30">
-                                                <span className="flex h-14 w-14 items-center justify-center rounded-full border border-white/60 bg-white/95 text-[#62527A] shadow-xl transition duration-300 group-hover:scale-110">
-                                                    <Play size={22} fill="currentColor" />
-                                                </span>
-                                            </div>
-
-                                            <span className="absolute right-4 top-4 rounded-lg bg-[#302B36]/65 px-3 py-1.5 text-[10px] font-bold text-white backdrop-blur-sm">
-                                                آموزش منتخب
-                                            </span>
-
-                                            <span className="absolute bottom-4 left-4 flex items-center gap-1.5 rounded-lg bg-[#302B36]/65 px-2.5 py-1.5 text-[10px] font-semibold text-white backdrop-blur-sm">
-                                                <Clock3 size={12} />
-                                                {video.duration}
-                                            </span>
-                                        </div>
-
-                                        <div className="p-5">
-                                            <span className="inline-flex rounded-lg bg-[#9EB7A5]/15 px-3 py-1.5 text-[10px] font-bold text-[#587360]">
-                                                {getCategoryTitle(video.category)}
-                                            </span>
-
-                                            <h3 className="mt-3 text-base font-extrabold leading-8 text-[#302B36] transition group-hover:text-[#62527A]">
-                                                {video.title}
-                                            </h3>
-
-                                            <p className="mt-2 line-clamp-2 text-sm leading-7 text-[#827B88]">
-                                                {video.description}
-                                            </p>
-
-                                            <div className="mt-5 flex items-center justify-between border-t border-[#EAE5EC] pt-4">
-                                                <span className="flex items-center gap-2 text-xs font-semibold text-[#62527A]">
-                                                    <Play size={14} />
-                                                    تماشای آموزش
-                                                </span>
-
-                                                <span className="flex h-8 w-8 items-center justify-center rounded-full bg-white text-[#62527A] transition group-hover:bg-[#62527A] group-hover:text-white">
-                                                    <ArrowLeft size={15} />
-                                                </span>
-                                            </div>
-                                        </div>
-                                    </button>
-                                </article>
-                            ))}
-                        </div>
-                    ) : (
-                        <div className="rounded-2xl border border-dashed border-[#D8CBE8] bg-[#FBF9F6] p-10 text-center">
-                            <Video size={28} className="mx-auto text-[#AFA0C8]" />
-                            <p className="mt-3 text-sm text-[#827B88]">
-                                هنوز ویدیوی منتخبی اضافه نشده است.
-                            </p>
-                        </div>
-                    )}
-                </div>
-            </section>
-
             {/* Video Library */}
             <section
                 id="video-library"
-                className="scroll-mt-24 px-5 py-14 sm:px-8 lg:py-20"
+                className="border-t border-[#EAE5EC] bg-white px-5 py-12 sm:px-8"
             >
-                <div className="mx-auto max-w-[1250px]">
+                <div className="mx-auto max-w-[1200px]">
 
-                    <div className="mb-8">
-                        <div className="mb-3 flex items-center gap-2 text-xs font-bold text-[#62527A]">
-                            <BookOpen size={16} />
-                            کتابخانه ویدیویی
-                        </div>
-
-                        <h2 className="text-2xl font-black text-[#302B36] sm:text-3xl">
-                            همه آموزش‌ها در یک‌جا
-                        </h2>
-
-                        <p className="mt-3 text-sm leading-7 text-[#827B88]">
-                            آموزش مورد نظر خود را جستجو کنید یا از دسته‌بندی‌ها استفاده نمایید.
-                        </p>
-                    </div>
-
-                    {/* Search and Filters */}
-                    <div className="mb-8 rounded-[24px] border border-[#EAE5EC] bg-white p-4 shadow-sm sm:p-5">
-                        <div className="flex flex-col gap-5">
-                            <div className="relative w-full">
-                                <Search
-                                    size={19}
-                                    className="absolute right-4 top-1/2 -translate-y-1/2 text-[#AFA0C8]"
-                                />
-
-                                <input
-                                    type="text"
-                                    value={searchQuery}
-                                    onChange={(event) => setSearchQuery(event.target.value)}
-                                    placeholder="نام آموزش یا موضوع مورد نظر را جستجو کنید..."
-                                    className="w-full rounded-2xl border border-[#EAE5EC] bg-[#FBF9F6] py-4 pr-12 pl-4 text-sm text-[#302B36] outline-none transition placeholder:text-[#AAA3AE] focus:border-[#AFA0C8] focus:ring-4 focus:ring-[#AFA0C8]/10"
-                                />
-
-                                {searchQuery && (
-                                    <button
-                                        onClick={() => setSearchQuery("")}
-                                        aria-label="پاک کردن جستجو"
-                                        className="absolute left-4 top-1/2 -translate-y-1/2 text-[#96909A] hover:text-[#62527A]"
-                                    >
-                                        <X size={17} />
-                                    </button>
-                                )}
-                            </div>
-
-                            <div className="flex flex-wrap gap-2">
-                                {educationVideoCategories.map((category) => (
-                                    <button
-                                        key={category.id}
-                                        onClick={() => setSelectedCategory(category.id)}
-                                        className={`rounded-xl px-4 py-2.5 text-xs font-bold transition ${selectedCategory === category.id
-                                                ? "bg-[#62527A] text-white shadow-md shadow-[#62527A]/15"
-                                                : "bg-[#F5F2F7] text-[#62527A] hover:bg-[#EAE5EC]"
-                                            }`}
-                                    >
-                                        {category.title}
-                                    </button>
-                                ))}
-                            </div>
-                        </div>
-                    </div>
-
-                    {/* Results Heading */}
-                    <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+                    <div className="mb-7 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
                         <div>
-                            <h3 className="text-base font-extrabold text-[#302B36]">
-                                {selectedCategory === "all"
-                                    ? "تمام ویدیوها"
-                                    : getCategoryTitle(selectedCategory)}
-                            </h3>
-                            <p className="mt-1 text-xs text-[#96909A]">
-                                آموزش‌های موجود در این بخش
+                            <span className="text-xs font-bold text-[#62527A]">
+                                کتابخانه ویدیویی
+                            </span>
+
+                            <h2 className="mt-2 text-2xl font-black text-[#302B36] sm:text-3xl">
+                                آموزش‌های ویدیویی
+                            </h2>
+
+                            <p className="mt-2 text-sm leading-7 text-[#827B88]">
+                                ویدیوی مورد نظر خود را جستجو و تماشا کنید.
                             </p>
                         </div>
 
-                        <span className="rounded-full bg-[#62527A]/10 px-4 py-2 text-xs font-bold text-[#62527A]">
+                        <span className="flex items-center gap-2 text-xs text-[#827B88]">
+                            <Video size={16} className="text-[#62527A]" />
                             {filteredVideos.length} ویدیو
                         </span>
                     </div>
 
-                    {/* Video Cards */}
+                    {/* Search */}
+                    <div className="mb-7">
+                        <div className="relative">
+                            <Search
+                                size={19}
+                                className="absolute right-4 top-1/2 -translate-y-1/2 text-[#AFA0C8]"
+                            />
+
+                            <input
+                                type="text"
+                                value={searchQuery}
+                                onChange={(event) =>
+                                    setSearchQuery(event.target.value)
+                                }
+                                placeholder="جستجوی آموزش..."
+                                className="w-full rounded-xl border border-[#EAE5EC] bg-[#FBF9F6] py-3.5 pr-12 pl-12 text-sm text-[#302B36] outline-none transition focus:border-[#AFA0C8] focus:ring-2 focus:ring-[#AFA0C8]/15"
+                            />
+
+                            {searchQuery && (
+                                <button
+                                    onClick={() => setSearchQuery("")}
+                                    aria-label="پاک کردن جستجو"
+                                    className="absolute left-4 top-1/2 -translate-y-1/2 text-[#827B88]"
+                                >
+                                    <X size={17} />
+                                </button>
+                            )}
+                        </div>
+
+                        {/* Category Filters */}
+                        <div className="mt-4 flex gap-2 overflow-x-auto pb-2">
+                            {educationVideoCategories.map((category) => (
+                                <button
+                                    key={category.id}
+                                    onClick={() =>
+                                        setSelectedCategory(category.id)
+                                    }
+                                    className={`shrink-0 rounded-lg px-4 py-2.5 text-xs font-bold transition ${selectedCategory === category.id
+                                            ? "bg-[#62527A] text-white"
+                                            : "bg-[#F5F2F7] text-[#62527A] hover:bg-[#EAE5EC]"
+                                        }`}
+                                >
+                                    {category.title}
+                                </button>
+                            ))}
+                        </div>
+                    </div>
+
+                    {/* Videos */}
                     {filteredVideos.length > 0 ? (
                         <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
                             {filteredVideos.map((video) => (
                                 <article
                                     key={video.id}
-                                    className="group overflow-hidden rounded-[22px] border border-[#EAE5EC] bg-white transition duration-300 hover:-translate-y-1 hover:shadow-[0_12px_35px_rgba(48,43,54,0.06)]"
+                                    className="group overflow-hidden rounded-2xl border border-[#EAE5EC] bg-white transition hover:border-[#AFA0C8] hover:shadow-md"
                                 >
                                     <button
                                         onClick={() => setActiveVideo(video)}
                                         className="block w-full text-right"
                                     >
-                                        <div className="relative aspect-video overflow-hidden bg-[#EAE5EC]">
+                                        <div className="relative aspect-video overflow-hidden bg-[#F0ECF5]">
                                             <img
                                                 src={`https://img.youtube.com/vi/${video.youtubeId}/hqdefault.jpg`}
                                                 alt={video.title}
                                                 loading="lazy"
-                                                className="h-full w-full object-cover transition duration-700 group-hover:scale-105"
+                                                className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
                                             />
 
-                                            <div className="absolute inset-0 flex items-center justify-center bg-[#302B36]/10 transition group-hover:bg-[#302B36]/25">
-                                                <span className="flex h-12 w-12 items-center justify-center rounded-full bg-white text-[#62527A] shadow-lg transition group-hover:scale-110">
-                                                    <Play size={20} fill="currentColor" />
+                                            <div className="absolute inset-0 flex items-center justify-center bg-black/10 transition group-hover:bg-black/25">
+                                                <span className="flex h-12 w-12 items-center justify-center rounded-full bg-white text-[#62527A] shadow-lg">
+                                                    <Play
+                                                        size={20}
+                                                        fill="currentColor"
+                                                    />
                                                 </span>
                                             </div>
-
-                                            <span className="absolute bottom-3 left-3 flex items-center gap-1 rounded-lg bg-[#302B36]/70 px-2.5 py-1.5 text-[10px] text-white backdrop-blur-sm">
-                                                <Clock3 size={12} />
-                                                {video.duration}
-                                            </span>
                                         </div>
 
-                                        <div className="p-5">
+                                        <div className="p-4">
                                             <span className="text-[11px] font-bold text-[#587360]">
                                                 {getCategoryTitle(video.category)}
                                             </span>
 
-                                            <h3 className="mt-2 text-sm font-extrabold leading-8 text-[#302B36] transition group-hover:text-[#62527A]">
+                                            <h3 className="mt-2 text-sm font-extrabold leading-7 text-[#302B36] transition group-hover:text-[#62527A]">
                                                 {video.title}
                                             </h3>
 
-                                            <p className="mt-2 line-clamp-2 text-xs leading-7 text-[#827B88]">
+                                            <p className="mt-2 line-clamp-2 text-xs leading-6 text-[#827B88]">
                                                 {video.description}
                                             </p>
 
-                                            <div className="mt-4 flex items-center justify-between border-t border-[#F0ECF5] pt-4">
-                                                <span className="text-xs font-semibold text-[#62527A]">
-                                                    مشاهده ویدیو
+                                            <div className="mt-4 flex items-center justify-between border-t border-[#F0ECF5] pt-3">
+                                                <span className="flex items-center gap-2 text-xs font-bold text-[#62527A]">
+                                                    <Play size={14} />
+                                                    تماشای ویدیو
                                                 </span>
-                                                <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#F0ECF5] text-[#62527A] transition group-hover:bg-[#62527A] group-hover:text-white">
-                                                    <ChevronLeft size={17} />
-                                                </span>
+
+                                                <ArrowLeft
+                                                    size={17}
+                                                    className="text-[#AFA0C8] transition group-hover:-translate-x-1"
+                                                />
                                             </div>
                                         </div>
                                     </button>
@@ -435,18 +288,18 @@ export default function VideoLearningCenter() {
                             ))}
                         </div>
                     ) : (
-                        <div className="rounded-[24px] border border-dashed border-[#D8CBE8] bg-white px-5 py-16 text-center">
-                            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-[#F0ECF5] text-[#62527A]">
-                                <Search size={26} />
-                            </div>
+                        <div className="rounded-2xl border border-dashed border-[#D8CBE8] bg-[#FBF9F6] px-5 py-14 text-center">
+                            <Search
+                                size={28}
+                                className="mx-auto text-[#AFA0C8]"
+                            />
 
-                            <h3 className="mt-5 font-extrabold text-[#302B36]">
-                                نتیجه‌ای پیدا نشد
+                            <h3 className="mt-4 font-extrabold text-[#302B36]">
+                                ویدیویی پیدا نشد
                             </h3>
 
-                            <p className="mx-auto mt-2 max-w-sm text-sm leading-7 text-[#827B88]">
-                                آموزش مورد نظر در این دسته‌بندی موجود نیست.
-                                می‌توانید جستجو را تغییر دهید یا تمام ویدیوها را ببینید.
+                            <p className="mt-2 text-sm text-[#827B88]">
+                                لطفاً عبارت جستجو یا دسته‌بندی را تغییر دهید.
                             </p>
 
                             <button
@@ -454,7 +307,7 @@ export default function VideoLearningCenter() {
                                     setSelectedCategory("all");
                                     setSearchQuery("");
                                 }}
-                                className="mt-6 rounded-xl bg-[#62527A] px-6 py-3 text-sm font-bold text-white transition hover:bg-[#514265]"
+                                className="mt-5 rounded-xl bg-[#62527A] px-5 py-2.5 text-xs font-bold text-white transition hover:bg-[#514265]"
                             >
                                 نمایش همه ویدیوها
                             </button>
@@ -463,7 +316,7 @@ export default function VideoLearningCenter() {
                 </div>
             </section>
 
-            {/* Video Player Modal */}
+            {/* Video Player */}
             {activeVideo && (
                 <div
                     className="fixed inset-0 z-[100] flex items-center justify-center bg-[#302B36]/90 p-3 backdrop-blur-sm sm:p-6"
@@ -473,16 +326,16 @@ export default function VideoLearningCenter() {
                     aria-label="پخش ویدیوی آموزشی"
                 >
                     <div
-                        className="w-full max-w-[950px] overflow-hidden rounded-[24px] bg-white shadow-2xl"
+                        className="w-full max-w-[900px] overflow-hidden rounded-2xl bg-white shadow-2xl"
                         onClick={(event) => event.stopPropagation()}
                     >
-                        <div className="flex items-center justify-between gap-4 px-4 py-4 sm:px-6">
+                        <div className="flex items-center justify-between gap-3 p-4">
                             <div className="min-w-0">
-                                <span className="text-[10px] font-bold text-[#62527A]">
+                                <span className="text-xs font-bold text-[#62527A]">
                                     {getCategoryTitle(activeVideo.category)}
                                 </span>
 
-                                <h3 className="mt-1 truncate text-sm font-extrabold text-[#302B36] sm:text-base">
+                                <h3 className="mt-1 truncate text-sm font-extrabold text-[#302B36]">
                                     {activeVideo.title}
                                 </h3>
                             </div>
@@ -490,9 +343,9 @@ export default function VideoLearningCenter() {
                             <button
                                 onClick={() => setActiveVideo(null)}
                                 aria-label="بستن ویدیو"
-                                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#F0ECF5] text-[#62527A] transition hover:bg-[#E6DFEE]"
+                                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#F0ECF5] text-[#62527A] hover:bg-[#E6DFEE]"
                             >
-                                <X size={20} />
+                                <X size={19} />
                             </button>
                         </div>
 
@@ -507,8 +360,8 @@ export default function VideoLearningCenter() {
                             />
                         </div>
 
-                        <div className="p-5 sm:p-6">
-                            <p className="text-sm leading-8 text-[#827B88]">
+                        <div className="p-4 sm:p-5">
+                            <p className="text-sm leading-7 text-[#827B88]">
                                 {activeVideo.description}
                             </p>
                         </div>

@@ -1,7 +1,8 @@
 
 import ArticlesHero from "@/components/articles/ArticlesHero";
 import ArticlesList from "@/components/articles/ArticlesList";
-import { articles } from "../data/articles.ts";
+import { articles } from "../data/articles";
+import FeaturedArticle from "@/components/articles/FeaturedArticle";
 
 type ArticlesPageProps = {
   searchParams: Promise<{
@@ -28,7 +29,7 @@ export default async function ArticlesPage({
   return (
     <>
       <ArticlesHero />
-
+      <FeaturedArticle/>
       <ArticlesList articles={filteredArticles} />
     </>
   );
