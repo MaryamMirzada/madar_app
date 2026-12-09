@@ -9,16 +9,17 @@ export default function DashboardLayout({
     children: ReactNode;
 }) {
     return (
-        <div dir="rtl" className="min-h-screen bg-[#FBF9F6] md:flex">
+        <div
+            dir="rtl"
+            className="min-h-screen w-full overflow-x-hidden bg-[#FBF9F6]"
+        >
             <DashboardSidebar />
 
-            <div className="min-w-0 flex-1">
+            <main className="min-h-screen w-full min-w-0 px-3 py-5 md:mr-72 md:w-[calc(100%-18rem)] sm:px-5 lg:px-8">
                 <DashboardHeader />
 
-                <main className="p-4 sm:p-6 lg:p-8">
-                    {children}
-                </main>
-            </div>
+                {children}
+            </main>
         </div>
     );
 }

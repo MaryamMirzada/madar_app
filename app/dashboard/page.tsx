@@ -1,146 +1,1482 @@
 
+"use client";
+
+import {
+    useEffect,
+    useMemo,
+    useState,
+    type ElementType,
+} from "react";
 import Link from "next/link";
 import {
-    HeartPulse,
+    Activity,
+    Baby,
     CalendarDays,
     Bell,
-    Stethoscope,
-    ArrowLeft,
     BookOpen,
+    Heart,
+    HeartPulse,
+    ArrowLeft,
+    Clock3,
+    Stethoscope,
+    Sparkles,
+    Droplets,
+    ShieldCheck,
+    RefreshCw,
+    Sun,
+    ChevronLeft,
+    ChevronRight,
+    CalendarCheck,
+    ClipboardCheck,
+    Utensils,
+    Moon,
+    Settings,
+    CircleCheck,
+    AlertCircle,
 } from "lucide-react";
 
-const cards = [
-    {
-        title: "وضعیت بارداری و صحت",
-        description: "اطلاعات صحی و وضعیت بارداری خود را مدیریت کنید.",
-        href: "/dashboard/pregnancy",
-        icon: HeartPulse,
-        color: "bg-[#EEE8F4]",
-    },
-    {
-        title: "یادآوری‌های من",
-        description: "برنامه مراقبت‌ها و معاینات خود را تنظیم کنید.",
-        href: "/dashboard/reminders",
-        icon: Bell,
-        color: "bg-[#EAF1EB]",
-    },
-    {
-        title: "ارتباط با داکتر",
-        description: "برای دریافت مشوره صحی با داکتر ارتباط بگیرید.",
-        href: "/dashboard/doctors",
-        icon: Stethoscope,
-        color: "bg-[#F2EEF6]",
-    },
-    {
-        title: "تنظیمات حساب",
-        description: "اطلاعات و تنظیمات حساب خود را مدیریت کنید.",
-        href: "/dashboard/settings",
-        icon: CalendarDays,
-        color: "bg-[#F4F0E9]",
-    },
+import { createClient } from "@/lib/supabase/client";
+
+/* ----------------------------------
+   Types
+---------------------------------- */
+
+type HealthProfile = {
+    statuses: string[];
+    savedAt?: string;
+    unlockAt?: string;
+    details: {
+        lastPeriod?: string;
+        cycleLength?: string;
+        birthDate?: string;
+        babyBirthDate?: string;
+        babySex?: string;
+        babyWeight?: string;
+        babyHeight?: string;
+        feedingType?: string;
+    };
+};
+
+type Task = {
+    icon: ElementType;
+    title: string;
+    description: string;
+};
+
+const STORAGE_KEY = "madar-health-profile";
+
+const weekdays = [
+    "شنبه",
+    "یکشنبه",
+    "دوشنبه",
+    "سه‌شنبه",
+    "چهارشنبه",
+    "پنجشنبه",
+    "جمعه",
 ];
 
-export default function DashboardPage() {
-    return (
-        <div className="max-w-7xl mx-auto space-y-8">
+/* ----------------------------------
+   Date Helpers
+---------------------------------- */
 
-            <section className="rounded-3xl bg-[#62527A] p-6 sm:p-9 text-white relative overflow-hidden">
-                <div className="relative z-10 max-w-2xl">
-                    <p className="text-sm text-white/80 mb-3">
-                        فضای شخصی شما در مادر
+function parseDate(value?: string) {
+    if (!value) return null;
+
+    const parts = value.split("-").map(Number);
+
+    if (parts.length !== 3 || parts.some(Number.isNaN)) {
+        return null;
+    }
+
+    const date = new Date(
+        parts[0],
+        parts[1] - 1,
+        parts[2]
+    );
+
+    if (
+        date.getFullYear() !== parts[0] ||
+        date.getMonth() !== parts[1] - 1 ||
+        date.getDate() !== parts[2]
+    ) {
+        return null;
+    }
+
+    return date;
+}
+
+function dateDifference(first: Date, second: Date) {
+    const firstUTC = Date.UTC(
+        first.getFullYear(),
+        first.getMonth(),
+        first.getDate()
+    );
+
+    const secondUTC = Date.UTC(
+        second.getFullYear(),
+        second.getMonth(),
+        second.getDate()
+    );
+
+    return Math.floor(
+        (secondUTC - firstUTC) / 86400000
+    );
+}
+
+function formatDate(date: Date) {
+    return date.toLocaleDateString("fa-AF", {
+        year: "numeric",
+        month: "long",
+        day: "numeric",
+    });
+}
+
+function formatNumber(number: number) {
+    return new Intl.NumberFormat("fa-AF").format(number);
+}
+
+function calculatePregnancy(
+    lastPeriod?: string,
+    today = new Date()
+) {
+    const lmp = parseDate(lastPeriod);
+
+    if (!lmp) return null;
+
+    const daysPassed = dateDifference(lmp, today);
+
+    if (daysPassed < 0 || daysPassed > 315) {
+        return null;
+    }
+
+    const weeks = Math.floor(daysPassed / 7);
+    const remainingDays = daysPassed % 7;
+
+    const dueDate = new Date(lmp);
+    dueDate.setDate(dueDate.getDate() + 280);
+
+    return {
+        weeks,
+        remainingDays,
+        daysPassed,
+        dueDate,
+        daysRemaining: dateDifference(today, dueDate),
+        progress: Math.min(
+            (daysPassed / 280) * 100,
+            100
+        ),
+    };
+}
+
+function getStage(week: number) {
+    if (week < 14) return "سه‌ماهه اول";
+    if (week < 28) return "سه‌ماهه دوم";
+    return "سه‌ماهه سوم";
+}
+
+function getBabyDescription(week: number) {
+    if (week < 14) {
+        return {
+            title: "مرحله شکل‌گیری و رشد اولیه",
+            description:
+                "در این مرحله اندام‌های اصلی کودک در حال شکل‌گیری هستند. تغذیه متوازن، مصرف مکمل‌های تجویزشده و مراقبت‌های منظم صحی اهمیت دارند.",
+        };
+    }
+
+    if (week < 28) {
+        return {
+            title: "مرحله رشد و تکامل کودک",
+            description:
+                "کودک به رشد خود ادامه می‌دهد و تغییرات بدن مادر نیز بیشتر احساس می‌شود. معاینات منظم و توجه به توصیه‌های کارمند صحی را ادامه دهید.",
+        };
+    }
+
+    return {
+        title: "مرحله آمادگی برای ولادت",
+        description:
+            "کودک به مراحل پایانی رشد نزدیک می‌شود. برای ولادت در مرکز صحی، وسیله انتقال و فرد همراه خود برنامه‌ریزی کنید.",
+    };
+}
+
+function getCareTasks(week: number): Task[] {
+    const tasks: Task[] = [
+        {
+            icon: Stethoscope,
+            title: "معاینات صحی",
+            description:
+                "معاینات دوران بارداری را طبق برنامه کارمند صحی انجام دهید و نتایج بررسی‌ها را نگهداری کنید.",
+        },
+        {
+            icon: Utensils,
+            title: "تغذیه متوازن",
+            description:
+                "از غذاهای متنوع و مغذی استفاده کنید و درباره نیازهای غذایی خود با کارمند صحی مشوره کنید.",
+        },
+        {
+            icon: Droplets,
+            title: "نوشیدن آب کافی",
+            description:
+                "در طول روز آب کافی بنوشید و به نیاز بدن خود توجه داشته باشید.",
+        },
+        {
+            icon: Moon,
+            title: "استراحت و خواب",
+            description:
+                "برای استراحت کافی وقت اختصاص دهید و در صورت داشتن مشکل خواب با کارمند صحی صحبت کنید.",
+        },
+    ];
+
+    if (week >= 20) {
+        tasks.push({
+            icon: Activity,
+            title: "توجه به حرکات کودک",
+            description:
+                "با الگوی معمول حرکات کودک آشنا باشید. در صورت کاهش محسوس حرکات، فوراً کمک صحی دریافت کنید.",
+        });
+    }
+
+    if (week >= 32) {
+        tasks.push({
+            icon: CalendarCheck,
+            title: "برنامه‌ریزی برای ولادت",
+            description:
+                "مرکز صحی، وسیله انتقال، فرد همراه و وسایل ضروری مادر و کودک را از قبل مشخص کنید.",
+        });
+    }
+
+    return tasks;
+}
+
+/* ----------------------------------
+   Reusable Components
+---------------------------------- */
+
+function SectionHeading({
+    title,
+    description,
+    icon: Icon,
+}: {
+    title: string;
+    description?: string;
+    icon?: ElementType;
+}) {
+    return (
+        <div className="mb-5 flex items-start gap-3">
+            {Icon && (
+                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#F2EEF6] text-[#62527A]">
+                    <Icon size={21} />
+                </div>
+            )}
+
+            <div>
+                <h2 className="text-lg font-bold text-[#302B36] sm:text-xl">
+                    {title}
+                </h2>
+
+                {description && (
+                    <p className="mt-1 text-sm leading-7 text-[#817989]">
+                        {description}
+                    </p>
+                )}
+            </div>
+        </div>
+    );
+}
+
+function StatCard({
+    icon: Icon,
+    title,
+    value,
+    color = "purple",
+}: {
+    icon: ElementType;
+    title: string;
+    value: string;
+    color?: "purple" | "green" | "cream";
+}) {
+    const colors = {
+        purple: "bg-[#F2EEF6] text-[#62527A]",
+        green: "bg-[#EAF1EB] text-[#688B70]",
+        cream: "bg-[#F4F0E9] text-[#927D5F]",
+    };
+
+    return (
+        <div className="min-w-0 rounded-2xl border border-[#EEE9F1] bg-white p-4 sm:p-5">
+            <div className={`mb-4 flex h-10 w-10 items-center justify-center rounded-xl ${colors[color]}`}>
+                <Icon size={21} />
+            </div>
+
+            <p className="text-xs leading-6 text-[#817989] sm:text-sm">
+                {title}
+            </p>
+
+            <p className="mt-2 break-words text-base font-bold text-[#302B36] sm:text-lg">
+                {value}
+            </p>
+        </div>
+    );
+}
+
+function QuickCard({
+    icon: Icon,
+    title,
+    description,
+    href,
+    color,
+}: {
+    icon: ElementType;
+    title: string;
+    description: string;
+    href: string;
+    color: string;
+}) {
+    return (
+        <Link
+            href={href}
+            className="group flex min-w-0 flex-col rounded-2xl border border-[#EEE9F1] bg-white p-5 transition duration-200 hover:-translate-y-1 hover:border-[#AFA0C8] hover:shadow-md"
+        >
+            <div className={`flex h-11 w-11 items-center justify-center rounded-xl ${color}`}>
+                <Icon size={22} className="text-[#62527A]" />
+            </div>
+
+            <h3 className="mt-4 font-bold text-[#302B36]">
+                {title}
+            </h3>
+
+            <p className="mt-2 flex-1 text-sm leading-7 text-[#817989]">
+                {description}
+            </p>
+
+            <div className="mt-4 flex justify-end text-[#62527A]">
+                <ArrowLeft
+                    size={18}
+                    className="transition group-hover:-translate-x-1"
+                />
+            </div>
+        </Link>
+    );
+}
+
+/* ----------------------------------
+   Pregnancy Calendar
+---------------------------------- */
+
+function PregnancyCalendar({
+    today,
+    lastPeriod,
+    dueDate,
+    currentWeek,
+}: {
+    today: Date;
+    lastPeriod: string;
+    dueDate: Date;
+    currentWeek: number;
+}) {
+    const [month, setMonth] = useState(
+        () => new Date(today.getFullYear(), today.getMonth(), 1)
+    );
+
+    const year = month.getFullYear();
+    const monthIndex = month.getMonth();
+
+    const firstDay = new Date(year, monthIndex, 1);
+    const startingDay = (firstDay.getDay() + 1) % 7;
+    const daysInMonth = new Date(
+        year,
+        monthIndex + 1,
+        0
+    ).getDate();
+
+    const days = [
+        ...Array.from(
+            { length: startingDay },
+            () => null
+        ),
+        ...Array.from(
+            { length: daysInMonth },
+            (_, i) => i + 1
+        ),
+    ];
+
+    const lmp = parseDate(lastPeriod);
+
+    const changeMonth = (amount: number) => {
+        setMonth(
+            new Date(year, monthIndex + amount, 1)
+        );
+    };
+
+    const dueMonth = new Date(
+        dueDate.getFullYear(),
+        dueDate.getMonth(),
+        1
+    );
+
+    const isNextDisabled = month >= dueMonth;
+
+    return (
+        <section className="min-w-0 rounded-3xl border border-[#EEE9F1] bg-white p-4 sm:p-6 lg:p-7">
+
+            <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                <SectionHeading
+                    title="تقویم بارداری من"
+                    description="هفته بارداری و تاریخ احتمالی ولادت خود را دنبال کنید."
+                    icon={CalendarDays}
+                />
+
+                <div className="flex w-full items-center justify-between gap-2 rounded-xl bg-[#FBF9F6] p-2 sm:w-auto">
+                    <button
+                        type="button"
+                        onClick={() => changeMonth(-1)}
+                        aria-label="ماه قبلی"
+                        className="rounded-lg p-2 text-[#62527A] hover:bg-[#F2EEF6]"
+                    >
+                        <ChevronRight size={19} />
+                    </button>
+
+                    <span className="min-w-32 text-center text-sm font-bold text-[#302B36]">
+                        {month.toLocaleDateString("fa-AF", {
+                            year: "numeric",
+                            month: "long",
+                        })}
+                    </span>
+
+                    <button
+                        type="button"
+                        onClick={() => changeMonth(1)}
+                        aria-label="ماه بعدی"
+                        disabled={isNextDisabled}
+                        className="rounded-lg p-2 text-[#62527A] hover:bg-[#F2EEF6] disabled:opacity-30"
+                    >
+                        <ChevronLeft size={19} />
+                    </button>
+                </div>
+            </div>
+
+            <div className="mb-6 grid gap-3 sm:grid-cols-2">
+                <div className="rounded-2xl bg-[#F2EEF6] p-4">
+                    <div className="flex items-center gap-2 text-sm text-[#817989]">
+                        <Baby size={18} className="text-[#62527A]" />
+                        هفته فعلی بارداری
+                    </div>
+
+                    <p className="mt-2 text-2xl font-bold text-[#62527A]">
+                        هفته {formatNumber(currentWeek)}
                     </p>
 
-                    <h1 className="text-2xl sm:text-3xl font-bold leading-relaxed">
-                        به داشبورد مادر خوش آمدید!
-                    </h1>
+                    <p className="mt-1 text-xs text-[#817989]">
+                        بر اساس تاریخ آخرین عادت ماهوار
+                    </p>
+                </div>
 
-                    <p className="text-sm sm:text-base text-white/85 mt-3 leading-8">
-                        در این بخش می‌توانید وضعیت صحت، یادآوری‌ها و
-                        مراقبت‌های مربوط به خود و کودک‌تان را مدیریت کنید.
+                <div className="rounded-2xl bg-[#EAF1EB] p-4">
+                    <div className="flex items-center gap-2 text-sm text-[#688B70]">
+                        <CalendarCheck size={18} />
+                        تاریخ احتمالی ولادت
+                    </div>
+
+                    <p className="mt-2 text-xl font-bold text-[#52765E]">
+                        {formatDate(dueDate)}
+                    </p>
+
+                    <p className="mt-1 text-xs text-[#688B70]">
+                        این تاریخ تخمینی است.
+                    </p>
+                </div>
+            </div>
+
+            <div className="grid grid-cols-7 gap-1 sm:gap-2">
+                {weekdays.map((day) => (
+                    <div
+                        key={day}
+                        className="py-2 text-center text-[9px] font-semibold text-[#9A91A0] sm:text-xs"
+                    >
+                        {day}
+                    </div>
+                ))}
+
+                {days.map((day, index) => {
+                    if (day === null) {
+                        return (
+                            <div key={`empty-${index}`} />
+                        );
+                    }
+
+                    const date = new Date(
+                        year,
+                        monthIndex,
+                        day
+                    );
+
+                    const isToday =
+                        date.getFullYear() === today.getFullYear() &&
+                        date.getMonth() === today.getMonth() &&
+                        date.getDate() === today.getDate();
+
+                    const isDueDate =
+                        date.getFullYear() === dueDate.getFullYear() &&
+                        date.getMonth() === dueDate.getMonth() &&
+                        date.getDate() === dueDate.getDate();
+
+                    const pregnancyDays = lmp
+                        ? dateDifference(lmp, date)
+                        : -1;
+
+                    const isPregnancyDay =
+                        pregnancyDays >= 0 &&
+                        pregnancyDays <= 315;
+
+                    const gestationWeek = isPregnancyDay
+                        ? Math.floor(pregnancyDays / 7) + 1
+                        : null;
+
+                    return (
+                        <div
+                            key={day}
+                            title={
+                                isDueDate
+                                    ? "تاریخ احتمالی ولادت"
+                                    : gestationWeek !== null
+                                        ? `هفته ${formatNumber(gestationWeek)} بارداری`
+                                        : "تاریخ تقویم"
+                            }
+                            className={`
+                                relative flex min-h-[58px] min-w-0 flex-col
+                                items-center justify-center rounded-lg border
+                                text-xs transition sm:min-h-[72px] sm:rounded-xl sm:text-sm
+                                ${isToday
+                                    ? "border-[#62527A] bg-[#62527A] text-white"
+                                    : isDueDate
+                                        ? "border-[#9EB7A5] bg-[#EAF1EB] text-[#52765E]"
+                                        : "border-[#EEE9F1] bg-white text-[#302B36]"
+                                }
+                            `}
+                        >
+                            <span className="font-bold">
+                                {formatNumber(day)}
+                            </span>
+
+                            {isToday && (
+                                <span className="mt-1 text-[8px] text-white/90 sm:text-[10px]">
+                                    امروز
+                                </span>
+                            )}
+
+                            {isDueDate && (
+                                <span className="mt-1 text-[8px] font-bold text-[#52765E] sm:text-[10px]">
+                                    ولادت
+                                </span>
+                            )}
+
+                            {!isToday &&
+                                !isDueDate &&
+                                gestationWeek !== null && (
+                                    <span className="mt-1 hidden text-[8px] text-[#8E7BA5] sm:block sm:text-[9px]">
+                                        هفته {formatNumber(gestationWeek)}
+                                    </span>
+                                )}
+                        </div>
+                    );
+                })}
+            </div>
+
+            <div className="mt-5 flex flex-wrap gap-4 border-t border-[#EEE9F1] pt-4 text-xs text-[#817989]">
+                <div className="flex items-center gap-2">
+                    <span className="h-3 w-3 rounded bg-[#62527A]" />
+                    امروز
+                </div>
+
+                <div className="flex items-center gap-2">
+                    <span className="h-3 w-3 rounded border border-[#9EB7A5] bg-[#EAF1EB]" />
+                    تاریخ احتمالی ولادت
+                </div>
+
+                <div className="flex items-center gap-2">
+                    <span className="h-3 w-3 rounded border border-[#EEE9F1] bg-white" />
+                    روزهای دیگر
+                </div>
+            </div>
+
+            <p className="mt-4 text-xs leading-7 text-[#9A91A0]">
+                محاسبه هفته بارداری و تاریخ احتمالی ولادت بر اساس تاریخ آخرین عادت ماهوار انجام می‌شود. این محاسبات تخمینی هستند و باید با بررسی کارمند صحی تأیید شوند.
+            </p>
+        </section>
+    );
+}
+
+/* ----------------------------------
+   Dashboard
+---------------------------------- */
+
+export default function DashboardPage() {
+    const [profile, setProfile] =
+        useState<HealthProfile | null>(null);
+
+    const [motherName, setMotherName] =
+        useState("مادر عزیز");
+
+    const [loaded, setLoaded] = useState(false);
+    const [today, setToday] = useState(new Date());
+
+    /* ----------------------------------
+       Load Supabase + Health Profile
+    ---------------------------------- */
+
+    useEffect(() => {
+        const supabase = createClient();
+
+        let active = true;
+
+        const loadMotherName = async () => {
+            try {
+                const {
+                    data: { user },
+                    error: authError,
+                } = await supabase.auth.getUser();
+
+                if (!active) return;
+
+                if (authError || !user) {
+                    setMotherName("مادر عزیز");
+                    return;
+                }
+
+                const { data, error } = await supabase
+                    .from("profiles")
+                    .select("full_name")
+                    .eq("id", user.id)
+                    .maybeSingle();
+
+                if (!active) return;
+
+                if (error) {
+                    console.error(
+                        "Error loading mother name:",
+                        error
+                    );
+                    return;
+                }
+
+                if (data?.full_name?.trim()) {
+                    setMotherName(data.full_name.trim());
+                }
+            } catch (error) {
+                console.error(
+                    "Could not load mother profile:",
+                    error
+                );
+            }
+        };
+
+        const loadHealthProfile = () => {
+            try {
+                const saved = localStorage.getItem(
+                    STORAGE_KEY
+                );
+
+                if (!saved) {
+                    setProfile(null);
+                    setLoaded(true);
+                    return;
+                }
+
+                const parsed = JSON.parse(saved);
+
+                if (
+                    Array.isArray(parsed.statuses) &&
+                    parsed.details &&
+                    typeof parsed.details === "object"
+                ) {
+                    setProfile(parsed);
+                } else {
+                    setProfile(null);
+                }
+            } catch (error) {
+                console.error(
+                    "Could not load health profile:",
+                    error
+                );
+                setProfile(null);
+            }
+
+            setLoaded(true);
+        };
+
+        loadHealthProfile();
+        loadMotherName();
+
+        const updateDay = () => {
+            setToday(new Date());
+        };
+
+        const timer = window.setInterval(
+            updateDay,
+            60000
+        );
+
+        window.addEventListener(
+            "storage",
+            loadHealthProfile
+        );
+
+        window.addEventListener(
+            "madar-health-profile-updated",
+            loadHealthProfile
+        );
+
+        return () => {
+            active = false;
+            window.clearInterval(timer);
+
+            window.removeEventListener(
+                "storage",
+                loadHealthProfile
+            );
+
+            window.removeEventListener(
+                "madar-health-profile-updated",
+                loadHealthProfile
+            );
+        };
+    }, []);
+
+    /* ----------------------------------
+       Pregnancy Calculation
+    ---------------------------------- */
+
+    const pregnancy = useMemo(() => {
+        if (!profile?.statuses.includes("pregnant")) {
+            return null;
+        }
+
+        return calculatePregnancy(
+            profile.details.lastPeriod,
+            today
+        );
+    }, [profile, today]);
+
+    /* ----------------------------------
+       Baby Age
+    ---------------------------------- */
+
+    const babyAge = useMemo(() => {
+        if (!profile?.details.babyBirthDate) {
+            return null;
+        }
+
+        const birth = parseDate(
+            profile.details.babyBirthDate
+        );
+
+        if (!birth) return null;
+
+        const days = dateDifference(birth, today);
+
+        if (days < 0) return null;
+
+        const months = Math.floor(days / 30.4375);
+
+        return {
+            days,
+            months,
+            remainingDays: Math.max(
+                0,
+                days - Math.floor(months * 30.4375)
+            ),
+        };
+    }, [profile, today]);
+
+    const pregnancyGuide = useMemo(() => {
+        if (!pregnancy) return null;
+
+        return getBabyDescription(pregnancy.weeks);
+    }, [pregnancy]);
+
+    /* ----------------------------------
+       Loading
+    ---------------------------------- */
+
+    if (!loaded) {
+        return (
+            <div className="flex min-h-[60vh] items-center justify-center gap-3 text-[#62527A]">
+                <RefreshCw
+                    className="animate-spin"
+                    size={22}
+                />
+                <span>
+                    در حال بارگذاری داشبورد...
+                </span>
+            </div>
+        );
+    }
+
+    /* ----------------------------------
+       Status
+    ---------------------------------- */
+
+    const isPregnant =
+        profile?.statuses.includes("pregnant");
+
+    const isBreastfeeding =
+        profile?.statuses.includes("breastfeeding");
+
+    const isPostpartum =
+        profile?.statuses.includes("postpartum");
+
+    const isPlanning =
+        profile?.statuses.includes("planning");
+
+    const statusLabels =
+        profile?.statuses.map((status) => {
+            const labels: Record<string, string> = {
+                pregnant: "باردار",
+                postpartum: "پس از ولادت",
+                breastfeeding: "شیردهی",
+                planning: "برنامه‌ریزی بارداری",
+                other: "وضعیت دیگر",
+            };
+
+            return labels[status] || status;
+        }) || [];
+
+    /* ----------------------------------
+       UI
+    ---------------------------------- */
+
+    return (
+        <div
+            dir="rtl"
+            className="mx-auto w-full max-w-[1600px] min-w-0 space-y-6 pb-10 sm:space-y-8"
+        >
+            {/* Welcome Header */}
+
+            <section className="relative overflow-hidden rounded-3xl bg-[#62527A] p-5 text-white sm:p-8 lg:p-9">
+                <div className="absolute -left-12 -top-12 h-52 w-52 rounded-full bg-white/[0.05]" />
+                <div className="absolute -bottom-24 right-[45%] h-64 w-64 rounded-full bg-white/[0.04]" />
+
+                <div className="relative z-10 flex flex-col justify-between gap-6 lg:flex-row lg:items-center">
+                    <div className="max-w-2xl">
+                        <div className="mb-4 inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-2 text-xs text-white/85">
+                            <HeartPulse size={16} />
+                            فضای شخصی سلامت مادر و کودک
+                        </div>
+
+                        <h1 className="text-2xl font-bold leading-relaxed sm:text-3xl">
+                            سلام {motherName}! 🌸
+                        </h1>
+
+                        <p className="mt-3 text-sm leading-8 text-white/80 sm:text-base">
+                            اینجا همراه شما هستیم تا وضعیت سلامت، مراقبت‌های روزانه و رشد کودک خود را بهتر دنبال کنید.
+                        </p>
+
+                        <div className="mt-6 flex flex-wrap gap-3">
+                            <Link
+                                href="/dashboard/pregnancy"
+                                className="inline-flex items-center gap-2 rounded-xl bg-white px-5 py-3 text-sm font-bold text-[#62527A] transition hover:bg-[#FBF9F6]"
+                            >
+                                {profile
+                                    ? "مشاهده اطلاعات صحی"
+                                    : "ثبت اطلاعات صحی"}
+                                <ArrowLeft size={17} />
+                            </Link>
+
+                            <Link
+                                href="/dashboard/settings"
+                                className="inline-flex items-center gap-2 rounded-xl border border-white/30 px-5 py-3 text-sm font-semibold text-white transition hover:bg-white/10"
+                            >
+                                <Settings size={17} />
+                                تنظیمات حساب
+                            </Link>
+                        </div>
+                    </div>
+
+                    <div className="hidden shrink-0 items-center justify-center lg:flex">
+                        <div className="flex h-36 w-36 items-center justify-center rounded-full border border-white/20 bg-white/10">
+                            <HeartPulse
+                                size={76}
+                                strokeWidth={1.2}
+                                className="text-white/90"
+                            />
+                        </div>
+                    </div>
+                </div>
+
+                <Sparkles
+                    size={50}
+                    className="absolute bottom-7 left-[36%] text-white/10"
+                />
+            </section>
+
+            {/* Date and status */}
+
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex items-center gap-2 text-sm text-[#817989]">
+                    <CalendarDays
+                        size={17}
+                        className="text-[#62527A]"
+                    />
+                    {formatDate(today)}
+                </div>
+
+                {profile && (
+                    <div className="flex flex-wrap gap-2">
+                        {statusLabels.map((label) => (
+                            <span
+                                key={label}
+                                className="rounded-full bg-[#EAF1EB] px-3 py-1.5 text-xs font-semibold text-[#688B70]"
+                            >
+                                {label}
+                            </span>
+                        ))}
+                    </div>
+                )}
+            </div>
+
+            {/* Empty Profile */}
+
+            {!profile && (
+                <section className="rounded-3xl border border-[#EEE9F1] bg-white p-6 text-center sm:p-10">
+                    <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-[#F2EEF6] text-[#62527A]">
+                        <HeartPulse size={32} />
+                    </div>
+
+                    <h2 className="mt-5 text-xl font-bold text-[#302B36]">
+                        حساب صحی خود را تکمیل کنید
+                    </h2>
+
+                    <p className="mx-auto mt-3 max-w-xl text-sm leading-8 text-[#817989]">
+                        برای دریافت اطلاعات و مراقبت‌های متناسب با وضعیت خود، ابتدا اطلاعات صحی‌تان را ثبت کنید.
                     </p>
 
                     <Link
                         href="/dashboard/pregnancy"
-                        className="inline-flex items-center gap-2 mt-6 bg-white text-[#62527A] px-5 py-3 rounded-xl text-sm font-bold hover:bg-[#FBF9F6] transition"
+                        className="mt-6 inline-flex items-center gap-2 rounded-xl bg-[#62527A] px-7 py-3 text-sm font-bold text-white transition hover:bg-[#514263]"
                     >
                         تکمیل اطلاعات صحی
                         <ArrowLeft size={17} />
                     </Link>
-                </div>
+                </section>
+            )}
 
-                <HeartPulse
-                    size={170}
-                    className="absolute -left-8 -bottom-10 text-white/10"
-                />
-            </section>
+            {/* Pregnancy */}
 
-            <section>
-                <div className="mb-5">
-                    <h2 className="text-xl font-bold text-[#302B36]">
-                        امکانات حساب شما
-                    </h2>
-                    <p className="text-sm text-gray-500 mt-2">
-                        برای استفاده از هر بخش، روی کارت مربوطه کلیک کنید.
-                    </p>
-                </div>
+            {isPregnant && (
+                <>
+                    {!pregnancy ? (
+                        <section className="rounded-2xl border border-amber-200 bg-amber-50 p-5">
+                            <div className="flex items-start gap-3">
+                                <AlertCircle
+                                    className="mt-1 shrink-0 text-amber-700"
+                                    size={22}
+                                />
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5">
-                    {cards.map((card) => {
-                        const Icon = card.icon;
+                                <div>
+                                    <h2 className="font-bold text-amber-900">
+                                        اطلاعات بارداری نیاز به بررسی دارد
+                                    </h2>
 
-                        return (
-                            <Link
-                                key={card.href}
-                                href={card.href}
-                                className="bg-white rounded-2xl p-5 border border-[#EEE9F1] hover:shadow-md hover:-translate-y-1 transition duration-200"
-                            >
-                                <div className={`w-12 h-12 rounded-2xl ${card.color} flex items-center justify-center`}>
-                                    <Icon
-                                        size={23}
-                                        className="text-[#62527A]"
-                                    />
+                                    <p className="mt-2 text-sm leading-7 text-amber-800">
+                                        تاریخ آخرین عادت ماهوار معتبر نیست یا خارج از محدوده محاسبه قرار دارد. لطفاً اطلاعات خود را بررسی کنید.
+                                    </p>
+
+                                    <Link
+                                        href="/dashboard/pregnancy"
+                                        className="mt-3 inline-flex items-center gap-2 text-sm font-bold text-amber-900 hover:underline"
+                                    >
+                                        بررسی اطلاعات
+                                        <ArrowLeft size={16} />
+                                    </Link>
+                                </div>
+                            </div>
+                        </section>
+                    ) : (
+                        <>
+                            {/* Pregnancy Overview */}
+
+                            <section className="overflow-hidden rounded-3xl border border-[#EEE9F1] bg-white">
+                                <div className="bg-[#F2EEF6] p-5 sm:p-7">
+                                    <div className="flex flex-col justify-between gap-5 sm:flex-row sm:items-center">
+                                        <div>
+                                            <div className="flex items-center gap-2 text-sm font-semibold text-[#62527A]">
+                                                <Baby size={19} />
+                                                مسیر رشد کودک شما
+                                            </div>
+
+                                            <h2 className="mt-3 text-2xl font-bold text-[#302B36] sm:text-3xl">
+                                                هفته {formatNumber(pregnancy.weeks + 1)} بارداری
+                                            </h2>
+
+                                            <p className="mt-2 text-sm text-[#817989]">
+                                                {formatNumber(pregnancy.weeks)} هفته و {formatNumber(pregnancy.remainingDays)} روز کامل سپری شده است.
+                                            </p>
+                                        </div>
+
+                                        <div className="flex h-24 w-24 shrink-0 flex-col items-center justify-center rounded-full border-[5px] border-[#AFA0C8] bg-white text-[#62527A]">
+                                            <span className="text-3xl font-bold">
+                                                {formatNumber(pregnancy.weeks + 1)}
+                                            </span>
+                                            <span className="text-xs">
+                                                هفته
+                                            </span>
+                                        </div>
+                                    </div>
+
+                                    <div className="mt-7">
+                                        <div className="mb-2 flex justify-between text-xs text-[#817989]">
+                                            <span>
+                                                پیشرفت تقریبی بارداری
+                                            </span>
+
+                                            <span>
+                                                {formatNumber(
+                                                    Math.round(pregnancy.progress)
+                                                )}٪
+                                            </span>
+                                        </div>
+
+                                        <div className="h-3 overflow-hidden rounded-full bg-white">
+                                            <div
+                                                className="h-full rounded-full bg-[#9EB7A5] transition-all duration-500"
+                                                style={{
+                                                    width: `${pregnancy.progress}%`,
+                                                }}
+                                            />
+                                        </div>
+                                    </div>
                                 </div>
 
-                                <h3 className="font-bold text-[#302B36] mt-5">
-                                    {card.title}
-                                </h3>
+                                <div className="grid grid-cols-1 divide-y divide-[#EEE9F1] sm:grid-cols-3 sm:divide-x sm:divide-y-0 sm:divide-x-reverse">
+                                    <div className="p-5 text-center">
+                                        <CalendarDays
+                                            className="mx-auto text-[#62527A]"
+                                            size={23}
+                                        />
 
-                                <p className="text-sm text-gray-500 leading-7 mt-2">
-                                    {card.description}
+                                        <p className="mt-2 text-xs text-[#817989]">
+                                            مرحله بارداری
+                                        </p>
+
+                                        <p className="mt-1 font-bold text-[#302B36]">
+                                            {getStage(pregnancy.weeks)}
+                                        </p>
+                                    </div>
+
+                                    <div className="p-5 text-center">
+                                        <Clock3
+                                            className="mx-auto text-[#62527A]"
+                                            size={23}
+                                        />
+
+                                        <p className="mt-2 text-xs text-[#817989]">
+                                            روزهای باقی‌مانده تا تاریخ احتمالی ولادت
+                                        </p>
+
+                                        <p className="mt-1 font-bold text-[#302B36]">
+                                            {pregnancy.daysRemaining >= 0
+                                                ? `${formatNumber(pregnancy.daysRemaining)} روز`
+                                                : "تاریخ احتمالی گذشته است"}
+                                        </p>
+                                    </div>
+
+                                    <div className="p-5 text-center">
+                                        <HeartPulse
+                                            className="mx-auto text-[#62527A]"
+                                            size={23}
+                                        />
+
+                                        <p className="mt-2 text-xs text-[#817989]">
+                                            تاریخ احتمالی ولادت
+                                        </p>
+
+                                        <p className="mt-1 text-sm font-bold text-[#302B36]">
+                                            {formatDate(pregnancy.dueDate)}
+                                        </p>
+                                    </div>
+                                </div>
+
+                                <div className="border-t border-[#EEE9F1] px-5 py-4">
+                                    <Link
+                                        href="/dashboard/pregnancy"
+                                        className="inline-flex items-center gap-2 text-sm font-bold text-[#62527A] hover:underline"
+                                    >
+                                        مدیریت اطلاعات بارداری
+                                        <ArrowLeft size={16} />
+                                    </Link>
+                                </div>
+                            </section>
+
+                            {/* Calendar */}
+
+                            {profile.details.lastPeriod && (
+                                <PregnancyCalendar
+                                    today={today}
+                                    lastPeriod={profile.details.lastPeriod}
+                                    dueDate={pregnancy.dueDate}
+                                    currentWeek={pregnancy.weeks + 1}
+                                />
+                            )}
+
+                            {/* Baby Development */}
+
+                            <section className="rounded-3xl border border-[#EEE9F1] bg-white p-5 sm:p-7">
+                                <SectionHeading
+                                    title="رشد و تکامل کودک"
+                                    description="آشنایی با مرحله فعلی رشد کودک شما"
+                                    icon={Baby}
+                                />
+
+                                <div className="flex flex-col gap-5 sm:flex-row sm:items-center">
+                                    <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-3xl bg-[#F2EEF6]">
+                                        <Baby
+                                            size={43}
+                                            className="text-[#62527A]"
+                                        />
+                                    </div>
+
+                                    <div>
+                                        <h3 className="text-lg font-bold text-[#302B36]">
+                                            {pregnancyGuide?.title}
+                                        </h3>
+
+                                        <p className="mt-2 text-sm leading-8 text-[#817989]">
+                                            {pregnancyGuide?.description}
+                                        </p>
+                                    </div>
+                                </div>
+
+                                <div className="mt-5 rounded-2xl bg-[#EAF1EB] p-4">
+                                    <div className="flex items-start gap-3">
+                                        <ShieldCheck
+                                            className="mt-1 shrink-0 text-[#688B70]"
+                                            size={21}
+                                        />
+
+                                        <p className="text-sm leading-7 text-[#52765E]">
+                                            رشد هر کودک متفاوت است. برای ارزیابی دقیق رشد و سلامت جنین، معاینات منظم توسط کارمند صحی ضروری است.
+                                        </p>
+                                    </div>
+                                </div>
+                            </section>
+
+                            {/* Care Tasks */}
+
+                            <section>
+                                <SectionHeading
+                                    title="مراقبت‌های مهم این دوره"
+                                    description="چند یادآوری عمومی برای مراقبت بهتر از خود و کودک‌تان"
+                                    icon={ClipboardCheck}
+                                />
+
+                                <div className="grid min-w-0 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                                    {getCareTasks(pregnancy.weeks).map(
+                                        (task) => {
+                                            const Icon = task.icon;
+
+                                            return (
+                                                <div
+                                                    key={task.title}
+                                                    className="rounded-2xl border border-[#EEE9F1] bg-white p-5 transition hover:shadow-sm"
+                                                >
+                                                    <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#EAF1EB] text-[#688B70]">
+                                                        <Icon size={22} />
+                                                    </div>
+
+                                                    <h3 className="mt-4 font-bold text-[#302B36]">
+                                                        {task.title}
+                                                    </h3>
+
+                                                    <p className="mt-2 text-sm leading-7 text-[#817989]">
+                                                        {task.description}
+                                                    </p>
+                                                </div>
+                                            );
+                                        }
+                                    )}
+                                </div>
+                            </section>
+                        </>
+                    )}
+                </>
+            )}
+
+            {/* Breastfeeding */}
+
+            {isBreastfeeding && (
+                <section className="rounded-3xl border border-[#EEE9F1] bg-white p-5 sm:p-7">
+                    <SectionHeading
+                        title="مراقبت از کودک شما"
+                        description="اطلاعات ثبت‌شده درباره سن و وضعیت کودک"
+                        icon={Baby}
+                    />
+
+                    {babyAge ? (
+                        <div className="grid min-w-0 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                            <StatCard
+                                icon={Baby}
+                                title="سن کودک"
+                                value={`${formatNumber(babyAge.months)} ماه و ${formatNumber(babyAge.remainingDays)} روز`}
+                            />
+
+                            <StatCard
+                                icon={Activity}
+                                title="وزن ثبت‌شده"
+                                value={
+                                    profile?.details.babyWeight
+                                        ? `${profile.details.babyWeight} کیلوگرام`
+                                        : "ثبت نشده"
+                                }
+                                color="green"
+                            />
+
+                            <StatCard
+                                icon={Heart}
+                                title="قد ثبت‌شده"
+                                value={
+                                    profile?.details.babyHeight
+                                        ? `${profile.details.babyHeight} سانتی‌متر`
+                                        : "ثبت نشده"
+                                }
+                                color="cream"
+                            />
+                        </div>
+                    ) : (
+                        <div className="rounded-2xl bg-[#FBF9F6] p-5">
+                            <p className="text-sm leading-7 text-[#817989]">
+                                برای نمایش سن کودک، تاریخ تولد او را در اطلاعات صحی ثبت کنید.
+                            </p>
+
+                            <Link
+                                href="/dashboard/pregnancy"
+                                className="mt-3 inline-flex items-center gap-2 text-sm font-bold text-[#62527A]"
+                            >
+                                ثبت اطلاعات کودک
+                                <ArrowLeft size={16} />
+                            </Link>
+                        </div>
+                    )}
+
+                    <div className="mt-5 rounded-2xl bg-[#EAF1EB] p-4">
+                        <p className="text-sm leading-7 text-[#52765E]">
+                            برای پیگیری رشد کودک، اندازه‌گیری وزن و قد را در زمان‌های مناسب و طبق توصیه کارمند صحی انجام دهید.
+                        </p>
+                    </div>
+                </section>
+            )}
+
+            {/* Postpartum */}
+
+            {isPostpartum && (
+                <section className="rounded-3xl border border-[#EEE9F1] bg-white p-5 sm:p-7">
+                    <SectionHeading
+                        title="مراقبت از مادر پس از ولادت"
+                        description="سلامت مادر پس از تولد کودک نیز به مراقبت نیاز دارد."
+                        icon={HeartPulse}
+                    />
+
+                    <p className="text-sm leading-8 text-[#817989]">
+                        در کنار مراقبت از کودک، سلامت جسمی و روحی خود را نیز جدی بگیرید. برای معاینات پس از ولادت، تغذیه مناسب، استراحت و هرگونه نگرانی صحی با کارمند صحی مشوره کنید.
+                    </p>
+
+                    {profile?.details.birthDate &&
+                        parseDate(profile.details.birthDate) && (
+                            <div className="mt-5 rounded-2xl bg-[#F2EEF6] p-4">
+                                <p className="text-xs text-[#817989]">
+                                    تاریخ ثبت‌شده ولادت
                                 </p>
 
-                                <div className="flex items-center justify-end mt-5 text-[#62527A]">
-                                    <ArrowLeft size={19} />
-                                </div>
-                            </Link>
-                        );
-                    })}
+                                <p className="mt-2 font-bold text-[#62527A]">
+                                    {formatDate(
+                                        parseDate(profile.details.birthDate)!
+                                    )}
+                                </p>
+                            </div>
+                        )}
+                </section>
+            )}
+
+            {/* Planning Pregnancy */}
+
+            {isPlanning && (
+                <section className="rounded-3xl border border-[#EEE9F1] bg-white p-5 sm:p-7">
+                    <SectionHeading
+                        title="آمادگی برای یک بارداری سالم"
+                        description="مراقبت از سلامت پیش از بارداری اهمیت دارد."
+                        icon={Heart}
+                    />
+
+                    <p className="text-sm leading-8 text-[#817989]">
+                        پیش از بارداری، بررسی عمومی سلامت، تغذیه متوازن، بررسی واکسین‌ها و مشوره درباره مصرف فولیک‌اسید را با کارمند صحی در برنامه خود قرار دهید.
+                    </p>
+
+                    <div className="mt-5 grid gap-3 sm:grid-cols-2">
+                        {[
+                            "بررسی عمومی سلامت",
+                            "تغذیه متوازن",
+                            "مشوره درباره فولیک‌اسید",
+                            "بررسی واکسین‌ها",
+                        ].map((item) => (
+                            <div
+                                key={item}
+                                className="flex items-center gap-3 rounded-xl bg-[#FBF9F6] p-4 text-sm text-[#625B69]"
+                            >
+                                <CircleCheck
+                                    size={18}
+                                    className="shrink-0 text-[#688B70]"
+                                />
+                                {item}
+                            </div>
+                        ))}
+                    </div>
+                </section>
+            )}
+
+            {/* Quick Stats */}
+
+            {profile && (
+                <section>
+                    <SectionHeading
+                        title="خلاصه اطلاعات شما"
+                        description="نگاهی سریع به اطلاعات حساب صحی شما"
+                        icon={Activity}
+                    />
+
+                    <div className="grid min-w-0 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                        <StatCard
+                            icon={CalendarDays}
+                            title="تاریخ امروز"
+                            value={formatDate(today)}
+                            color="green"
+                        />
+
+                        <StatCard
+                            icon={ShieldCheck}
+                            title="پلتفرم مراقبت"
+                            value="MADAR"
+                            color="cream"
+                        />
+
+                        <StatCard
+                            icon={HeartPulse}
+                            title="وضعیت ثبت‌شده"
+                            value={statusLabels.join("، ") || "ثبت نشده"}
+                        />
+                    </div>
+                </section>
+            )}
+
+            {/* Quick Access */}
+
+            <section>
+                <SectionHeading
+                    title="دسترسی سریع"
+                    description="بخش‌های مهم حساب خود را به‌آسانی مدیریت کنید."
+                    icon={Sparkles}
+                />
+
+                <div className="grid min-w-0 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                    <QuickCard
+                        icon={HeartPulse}
+                        title="اطلاعات صحی"
+                        description="مدیریت اطلاعات شخصی و وضعیت بارداری"
+                        href="/dashboard/pregnancy"
+                        color="bg-[#F2EEF6]"
+                    />
+
+                    <QuickCard
+                        icon={Bell}
+                        title="یادآوری‌های من"
+                        description="مدیریت برنامه مراقبت‌ها و معاینات"
+                        href="/dashboard/reminders"
+                        color="bg-[#EAF1EB]"
+                    />
+
+                    <QuickCard
+                        icon={Stethoscope}
+                        title="داکتران"
+                        description="دسترسی به اطلاعات داکتران و خدمات صحی"
+                        href="/dashboard/doctors"
+                        color="bg-[#F4F0E9]"
+                    />
+
+                    <QuickCard
+                        icon={Settings}
+                        title="تنظیمات حساب"
+                        description="مدیریت حساب و اطلاعات شخصی"
+                        href="/dashboard/settings"
+                        color="bg-[#F2EEF6]"
+                    />
                 </div>
             </section>
 
-            <section className="bg-white rounded-2xl border border-[#EEE9F1] p-6">
-                <div className="flex items-center gap-3">
-                    <div className="w-11 h-11 rounded-xl bg-[#EAF1EB] flex items-center justify-center">
-                        <BookOpen className="text-[#62527A]" />
+            {/* Daily Advice */}
+
+            <section className="rounded-3xl border border-[#EEE9F1] bg-[#F2EEF6] p-5 sm:p-7">
+                <div className="flex items-start gap-4">
+                    <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-white text-[#62527A]">
+                        <Sun size={24} />
                     </div>
 
                     <div>
-                        <h3 className="font-bold text-[#302B36]">
-                            آگاهی، بخشی از مراقبت است
-                        </h3>
-                        <p className="text-sm text-gray-500 mt-1">
-                            برای مطالعه مطالب آموزشی به وب‌سایت مادر مراجعه کنید.
+                        <h2 className="font-bold text-[#302B36]">
+                            یادآوری امروز 🌷
+                        </h2>
+
+                        <p className="mt-2 text-sm leading-8 text-[#756D7D]">
+                            برای سلامت خود وقت اختصاص دهید. تغذیه مناسب، نوشیدن آب کافی، استراحت و مراجعه منظم به مرکز صحی از بخش‌های مهم مراقبت هستند.
                         </p>
                     </div>
                 </div>
+            </section>
 
-                <Link
-                    href="/articles"
-                    className="inline-flex items-center gap-2 mt-5 text-sm font-semibold text-[#62527A] hover:underline"
-                >
-                    مشاهده مقالات آموزشی
-                    <ArrowLeft size={16} />
-                </Link>
+            {/* Educational Articles */}
+
+            <section className="rounded-3xl border border-[#EEE9F1] bg-white p-5 sm:p-7">
+                <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+                    <div className="flex items-center gap-3">
+                        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#EAF1EB] text-[#688B70]">
+                            <BookOpen size={22} />
+                        </div>
+
+                        <div>
+                            <h2 className="font-bold text-[#302B36]">
+                                دانش بیشتر، مراقبت بهتر
+                            </h2>
+
+                            <p className="mt-1 text-sm text-[#817989]">
+                                مطالب آموزشی سلامت مادر و کودک
+                            </p>
+                        </div>
+                    </div>
+
+                    <Link
+                        href="/articles"
+                        className="inline-flex items-center gap-2 text-sm font-bold text-[#62527A] hover:underline"
+                    >
+                        مشاهده همه مقالات
+                        <ArrowLeft size={17} />
+                    </Link>
+                </div>
+            </section>
+
+            {/* Medical Safety Notice */}
+
+            <section className="rounded-2xl border border-[#EEE9F1] bg-white p-5">
+                <div className="flex items-start gap-3">
+                    <ShieldCheck
+                        className="mt-1 shrink-0 text-[#62527A]"
+                        size={22}
+                    />
+
+                    <div>
+                        <h3 className="font-bold text-[#302B36]">
+                            نکته مهم درباره سلامت شما
+                        </h3>
+
+                        <p className="mt-2 text-sm leading-8 text-[#817989]">
+                            اطلاعات و محاسبات این داشبورد برای آگاهی و آموزش هستند و جایگزین تشخیص یا مشوره داکتر نمی‌شوند. در صورت خون‌ریزی، درد شدید شکم، سردرد شدید، تاری دید، دشواری تنفس یا کاهش محسوس حرکات جنین، فوراً به مرکز صحی مراجعه کنید.
+                        </p>
+                    </div>
+                </div>
             </section>
         </div>
     );

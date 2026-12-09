@@ -1,9 +1,12 @@
 
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import MotherChildSticker from "@/components/MotherChildSticker";
+
 import {
     Eye,
     EyeOff,
@@ -13,86 +16,229 @@ import {
     ArrowLeft,
     ShieldCheck,
     Sparkles,
+    LoaderCircle,
+    CheckCircle2,
 } from "lucide-react";
 
+import { createClient } from "@/lib/supabase/client";
+
 export default function LoginPage() {
+    const router = useRouter();
+
     const [showPassword, setShowPassword] = useState(false);
     const [rememberMe, setRememberMe] = useState(true);
+
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
-    const [message, setMessage] = useState("");
 
-    const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
+    const [message, setMessage] = useState("");
+    const [messageType, setMessageType] = useState<"error" | "success">("error");
+
+    const [loading, setLoading] = useState(false);
+    const [currentYear, setCurrentYear] = useState<number | null>(null);
+
+    useEffect(() => {
+        setCurrentYear(new Date().getFullYear());
+    }, []);
+
+    // Email Login
+    const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
         e.preventDefault();
+
+        if (loading) return;
+
         setMessage("");
 
-        if (!email || !password) {
+        const cleanEmail = email.trim().toLowerCase();
+
+        if (!cleanEmail || !password) {
+            setMessageType("error");
             setMessage("لطفاً ایمیل و رمز عبور خود را وارد کنید.");
             return;
         }
 
-        setMessage("صفحه ورود آماده است. اتصال واقعی حساب کاربری بعداً فعال می‌شود.");
+        setLoading(true);
+
+        try {
+            const supabase = createClient();
+
+            const { error } = await supabase.auth.signInWithPassword({
+                email: cleanEmail,
+                password,
+            });
+
+            if (error) {
+                setMessageType("error");
+
+                if (
+                    error.message.toLowerCase().includes("invalid login credentials")
+                ) {
+                    setMessage("ایمیل یا رمز عبور نادرست است. لطفاً دوباره بررسی کنید.");
+                } else if (
+                    error.message.toLowerCase().includes("email not confirmed")
+                ) {
+                    setMessage("ایمیل شما هنوز تأیید نشده است. لطفاً ایمیل خود را بررسی کنید.");
+                } else {
+                    setMessage("ورود انجام نشد. لطفاً دوباره تلاش کنید.");
+                }
+
+                return;
+            }
+
+            setMessageType("success");
+            setMessage("ورود موفقانه انجام شد. در حال انتقال به داشبورد...");
+
+            router.replace("/dashboard");
+            router.refresh();
+
+        } catch (error) {
+            console.error("Login error:", error);
+
+            setMessageType("error");
+            setMessage("ارتباط با سرور برقرار نشد. لطفاً اتصال اینترنت خود را بررسی کنید.");
+
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    // Google Login
+    const handleGoogleLogin = async () => {
+        if (loading) return;
+
+        setLoading(true);
+        setMessage("");
+
+        try {
+            const supabase = createClient();
+
+            const { error } = await supabase.auth.signInWithOAuth({
+                provider: "google",
+                options: {
+                    redirectTo: `${window.location.origin}/auth/callback?next=/dashboard`,
+                },
+            });
+
+            if (error) {
+                setMessageType("error");
+                setMessage("ورود با گوگل انجام نشد. لطفاً دوباره تلاش کنید.");
+                setLoading(false);
+            }
+
+        } catch (error) {
+            console.error("Google login error:", error);
+
+            setMessageType("error");
+            setMessage("اتصال به گوگل برقرار نشد. لطفاً دوباره تلاش کنید.");
+            setLoading(false);
+        }
     };
 
     return (
         <main
             dir="rtl"
-            className="min-h-screen bg-[#FBF9F6] lg:h-screen lg:overflow-hidden"
+            className="min-h-dvh w-full overflow-hidden bg-[#FBF9F6] text-[#302B36]"
         >
-            <div className="grid min-h-screen lg:h-full lg:grid-cols-2">
+            <div className="grid min-h-dvh lg:grid-cols-[0.95fr_1.05fr]">
 
-                {/* Login form */}
-                <section className="flex items-center justify-center px-5 py-7 sm:px-10 lg:px-12 xl:px-16 lg:py-5">
-                    <div className="w-full max-w-md">
+                {/* ================= LOGIN FORM ================= */}
+
+                <section className="relative z-10 flex min-h-dvh items-center justify-center px-5 py-10 sm:px-10 lg:px-14 xl:px-20">
+
+                    <div className="w-full max-w-[460px]">
 
                         {/* Logo */}
-                        <Link href="/" className="mb-6 inline-flex items-center gap-2.5">
-                            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#62527A] text-white">
-                                <Heart size={21} fill="white" />
+
+                        <Link
+                            href="/"
+                            className="mb-10 inline-flex items-center gap-3"
+                        >
+                            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#62527A] text-white shadow-lg shadow-[#62527A]/15">
+                                <Heart size={24} fill="white" />
                             </div>
 
                             <div>
-                                <h1 className="text-xl font-black text-[#302B36]">
+                                <h1 className="text-[25px] font-black tracking-tight text-[#302B36]">
                                     مادر
                                 </h1>
-                                <p className="text-[10px] text-[#8B8491]">
+
+                                <p className="mt-0.5 text-[11px] text-[#96909C]">
                                     همراه سلامت مادر و کودک
                                 </p>
                             </div>
                         </Link>
 
                         {/* Heading */}
-                        <div className="mb-6">
-                            <span className="mb-3 inline-flex items-center gap-1.5 rounded-full bg-[#AFA0C8]/20 px-3 py-1.5 text-[11px] font-semibold text-[#62527A]">
-                                <Sparkles size={13} />
-                                خوش آمدید
-                            </span>
 
-                            <h2 className="mb-2 text-2xl font-black text-[#302B36] sm:text-3xl">
-                                به مادر خوش آمدید
+                        <div className="mb-8">
+                            <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-[#EAE4F0] bg-white px-3.5 py-2 text-xs font-semibold text-[#62527A]">
+                                <Sparkles size={14} />
+                                خوش آمدید
+                            </div>
+
+                            <h2 className="text-3xl font-black tracking-tight sm:text-[36px]">
+                                دوباره به مادر بپیوندید
                             </h2>
 
-                            <p className="text-xs leading-7 text-[#8B8491] sm:text-sm">
+                            <p className="mt-3 text-sm leading-8 text-[#89828F]">
                                 برای ادامه مسیر آگاهی و مراقبت از سلامت خود و فرزندتان،
                                 وارد حساب کاربری خود شوید.
                             </p>
                         </div>
 
-                        {/* Form */}
-                        <form onSubmit={handleSubmit} className="space-y-4">
+                        {/* Google Login */}
+
+                        <button
+                            type="button"
+                            onClick={handleGoogleLogin}
+                            disabled={loading}
+                            className="group flex h-[54px] w-full items-center justify-center gap-3 rounded-2xl border border-[#E8E3EB] bg-white px-5 text-sm font-bold text-[#302B36] transition-all duration-200 hover:border-[#AFA0C8] hover:shadow-md disabled:cursor-not-allowed disabled:opacity-60"
+                        >
+                            <svg
+                                width="19"
+                                height="19"
+                                viewBox="0 0 48 48"
+                                aria-hidden="true"
+                            >
+                                <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z" />
+                                <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.25 5.48-4.73 7.18l7.98 6.19c4.66-4.3 7.35-10.63 7.35-17.84z" />
+                                <path fill="#FBBC05" d="M10.53 28.59A14.4 14.4 0 0 1 9.75 24c0-1.59.27-3.13.75-4.59l-7.98-6.19A23.9 23.9 0 0 0 0 24c0 3.87.93 7.53 2.56 10.78l7.97-6.19z" />
+                                <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.9-5.8l-7.98-6.19c-2.21 1.49-5.05 2.37-7.92 2.37-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z" />
+                            </svg>
+
+                            ادامه با حساب گوگل
+                        </button>
+
+                        {/* Divider */}
+
+                        <div className="my-7 flex items-center gap-4">
+                            <div className="h-px flex-1 bg-[#EAE5EC]" />
+
+                            <span className="text-[11px] font-medium text-[#A49DA9]">
+                                یا با ایمیل وارد شوید
+                            </span>
+
+                            <div className="h-px flex-1 bg-[#EAE5EC]" />
+                        </div>
+
+                        {/* Login Form */}
+
+                        <form onSubmit={handleSubmit} className="space-y-5">
+
+                            {/* Email */}
 
                             <div>
                                 <label
                                     htmlFor="email"
-                                    className="mb-1.5 block text-xs font-bold text-[#302B36]"
+                                    className="mb-2 block text-xs font-bold text-[#514A58]"
                                 >
                                     آدرس ایمیل
                                 </label>
 
-                                <div className="relative">
+                                <div className="group relative">
                                     <Mail
-                                        size={17}
-                                        className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[#AFA0C8]"
+                                        size={19}
+                                        className="absolute right-4 top-1/2 -translate-y-1/2 text-[#AFA0C8] transition group-focus-within:text-[#62527A]"
                                     />
 
                                     <input
@@ -103,32 +249,35 @@ export default function LoginPage() {
                                         placeholder="example@email.com"
                                         autoComplete="email"
                                         required
-                                        className="w-full rounded-xl border border-[#EAE6ED] bg-white py-3 pr-10 pl-4 text-left text-sm text-[#302B36] outline-none transition placeholder:text-[#B7B0BC] focus:border-[#62527A] focus:ring-4 focus:ring-[#62527A]/10"
+                                        disabled={loading}
+                                        className="h-[54px] w-full rounded-2xl border border-[#EAE6ED] bg-white pr-12 pl-4 text-left text-sm text-[#302B36] outline-none transition placeholder:text-[#B8B1BD] hover:border-[#D6CDDF] focus:border-[#62527A] focus:ring-4 focus:ring-[#62527A]/10 disabled:opacity-60"
                                     />
                                 </div>
                             </div>
 
+                            {/* Password */}
+
                             <div>
-                                <div className="mb-1.5 flex items-center justify-between">
+                                <div className="mb-2 flex items-center justify-between">
                                     <label
                                         htmlFor="password"
-                                        className="text-xs font-bold text-[#302B36]"
+                                        className="text-xs font-bold text-[#514A58]"
                                     >
                                         رمز عبور
                                     </label>
 
                                     <Link
                                         href="/auth/forgot_password"
-                                        className="text-[11px] font-semibold text-[#62527A] hover:text-[#AFA0C8]"
+                                        className="text-[11px] font-semibold text-[#62527A] transition hover:text-[#AFA0C8]"
                                     >
                                         رمز عبور را فراموش کرده‌اید؟
                                     </Link>
                                 </div>
 
-                                <div className="relative">
+                                <div className="group relative">
                                     <LockKeyhole
-                                        size={17}
-                                        className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[#AFA0C8]"
+                                        size={19}
+                                        className="absolute right-4 top-1/2 -translate-y-1/2 text-[#AFA0C8] transition group-focus-within:text-[#62527A]"
                                     />
 
                                     <input
@@ -139,156 +288,187 @@ export default function LoginPage() {
                                         placeholder="رمز عبور خود را وارد کنید"
                                         autoComplete="current-password"
                                         required
-                                        className="w-full rounded-xl border border-[#EAE6ED] bg-white py-3 pr-10 pl-11 text-sm text-[#302B36] outline-none transition placeholder:text-[#B7B0BC] focus:border-[#62527A] focus:ring-4 focus:ring-[#62527A]/10"
+                                        disabled={loading}
+                                        className="h-[54px] w-full rounded-2xl border border-[#EAE6ED] bg-white pr-12 pl-12 text-sm text-[#302B36] outline-none transition placeholder:text-[#B8B1BD] hover:border-[#D6CDDF] focus:border-[#62527A] focus:ring-4 focus:ring-[#62527A]/10 disabled:opacity-60"
                                     />
 
                                     <button
                                         type="button"
                                         onClick={() => setShowPassword(!showPassword)}
                                         aria-label="نمایش یا پنهان کردن رمز عبور"
-                                        className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#8B8491] hover:text-[#62527A]"
+                                        className="absolute left-4 top-1/2 -translate-y-1/2 text-[#A49DA9] transition hover:text-[#62527A]"
                                     >
                                         {showPassword ? (
-                                            <EyeOff size={17} />
+                                            <EyeOff size={19} />
                                         ) : (
-                                            <Eye size={17} />
+                                            <Eye size={19} />
                                         )}
                                     </button>
                                 </div>
                             </div>
 
-                            {/* Remember */}
-                            <div className="flex items-center justify-between py-1">
-                                <label className="flex cursor-pointer items-center gap-2 text-xs text-[#625D68]">
+                            {/* Remember Me */}
+
+                            <div className="flex items-center justify-between pt-1">
+                                <label className="flex cursor-pointer items-center gap-2.5 text-xs text-[#625D68]">
                                     <input
                                         type="checkbox"
                                         checked={rememberMe}
                                         onChange={(e) => setRememberMe(e.target.checked)}
-                                        className="h-4 w-4 accent-[#62527A]"
+                                        disabled={loading}
+                                        className="h-4 w-4 rounded accent-[#62527A]"
                                     />
+
                                     مرا به یاد داشته باش
                                 </label>
 
-                                <span className="flex items-center gap-1 text-[10px] text-[#9A939F]">
-                                    <ShieldCheck size={14} />
+                                <span className="flex items-center gap-1.5 text-[11px] text-[#96909C]">
+                                    <ShieldCheck size={15} className="text-[#9EB7A5]" />
                                     ورود امن
                                 </span>
                             </div>
 
+                            {/* Message */}
+
                             {message && (
                                 <div
                                     role="status"
-                                    className="rounded-xl border border-[#AFA0C8]/40 bg-[#F5F1F8] px-3 py-2.5 text-xs leading-6 text-[#62527A]"
+                                    aria-live="polite"
+                                    className={`flex items-start gap-2 rounded-xl border px-4 py-3 text-xs leading-6 ${messageType === "success"
+                                            ? "border-[#9EB7A5]/50 bg-[#9EB7A5]/15 text-[#405E4A]"
+                                            : "border-[#AFA0C8]/40 bg-[#F5F1F8] text-[#62527A]"
+                                        }`}
                                 >
-                                    {message}
+                                    {messageType === "success" ? (
+                                        <CheckCircle2 size={17} className="mt-0.5 shrink-0" />
+                                    ) : (
+                                        <ShieldCheck size={17} className="mt-0.5 shrink-0" />
+                                    )}
+
+                                    <span>{message}</span>
                                 </div>
                             )}
 
+                            {/* Submit */}
+
                             <button
                                 type="submit"
-                                className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#62527A] py-3.5 text-sm font-bold text-white shadow-md shadow-[#62527A]/15 transition hover:bg-[#514267]"
+                                disabled={loading}
+                                className="group flex h-[56px] w-full items-center justify-center gap-3 rounded-2xl bg-[#62527A] text-sm font-bold text-white shadow-lg shadow-[#62527A]/15 transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#514267] hover:shadow-xl disabled:cursor-not-allowed disabled:opacity-60"
                             >
-                                ورود به حساب کاربری
-                                <ArrowLeft size={17} />
+                                {loading ? (
+                                    <>
+                                        <LoaderCircle size={19} className="animate-spin" />
+                                        در حال ورود...
+                                    </>
+                                ) : (
+                                    <>
+                                        ورود به حساب کاربری
+
+                                        <ArrowLeft
+                                            size={18}
+                                            className="transition-transform group-hover:-translate-x-1"
+                                        />
+                                    </>
+                                )}
                             </button>
                         </form>
 
-                        {/* Divider */}
-                        <div className="my-4 flex items-center gap-3">
-                            <div className="h-px flex-1 bg-[#EEEAF0]" />
-                            <span className="text-[10px] text-[#A49DA9]">
-                                یا ورود با
-                            </span>
-                            <div className="h-px flex-1 bg-[#EEEAF0]" />
-                        </div>
-
-                        {/* Google */}
-                        <button
-                            type="button"
-                            onClick={() =>
-                                setMessage("ورود با گوگل پس از تنظیم OAuth فعال می‌شود.")
-                            }
-                            className="flex w-full items-center justify-center gap-2.5 rounded-xl border border-[#EAE6ED] bg-white py-3 text-xs font-semibold text-[#302B36] transition hover:border-[#AFA0C8] hover:bg-[#FBF9F6]"
-                        >
-                            <svg width="17" height="17" viewBox="0 0 48 48" aria-hidden="true">
-                                <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z" />
-                                <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.25 5.48-4.73 7.18l7.98 6.19c4.66-4.3 7.35-10.63 7.35-17.84z" />
-                                <path fill="#FBBC05" d="M10.53 28.59A14.4 14.4 0 0 1 9.75 24c0-1.59.27-3.13.75-4.59l-7.98-6.19A23.9 23.9 0 0 0 0 24c0 3.87.93 7.53 2.56 10.78l7.97-6.19z" />
-                                <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.9-5.8l-7.98-6.19c-2.21 1.49-5.05 2.37-7.92 2.37-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z" />
-                            </svg>
-                            ادامه با حساب گوگل
-                        </button>
-
                         {/* Signup */}
-                        <p className="mt-5 text-center text-xs text-[#8B8491]">
-                            هنوز حساب کاربری ندارید؟
+
+                        <div className="mt-7 rounded-2xl border border-[#EAE6ED] bg-white px-4 py-4 text-center">
+                            <p className="text-xs text-[#89828F]">
+                                هنوز حساب کاربری ندارید؟
+                            </p>
+
                             <Link
                                 href="/auth/signup"
-                                className="mr-1 font-bold text-[#62527A] hover:text-[#AFA0C8]"
+                                className="mt-2 inline-flex items-center gap-2 text-sm font-bold text-[#62527A] transition hover:text-[#AFA0C8]"
                             >
-                                ثبت‌نام کنید
+                                ایجاد حساب کاربری
+                                <ArrowLeft size={15} />
                             </Link>
-                        </p>
+                        </div>
 
-                        <p className="mt-5 text-center text-[10px] text-[#B0AAB5]">
-                            © 2026 مادر | تمام حقوق محفوظ است
-                        </p>
+                        {/* Footer */}
+
+                        <div className="mt-7 flex items-center justify-center gap-2 text-[11px] text-[#B0AAB5]">
+                            <ShieldCheck size={14} />
+                            © {currentYear ?? 2026} مادر | تمام حقوق محفوظ است
+                        </div>
                     </div>
                 </section>
 
-                {/* Image section */}
-                <section className="relative hidden overflow-hidden bg-[#62527A] lg:block">
+                {/* ================= IMAGE SECTION ================= */}
 
-                    <Image
-                        src="/images/pregnancy_img.jpg"
-                        alt="مادر و کودک"
-                        fill
-                        priority
-                        sizes="50vw"
-                        className="object-cover object-center"
-                    />
 
-                    <div className="absolute inset-0 bg-gradient-to-t from-[#302B36]/85 via-[#302B36]/20 to-[#62527A]/20" />
+                {/* ================= MOTHER & CHILD SECTION ================= */}
 
-                    <div className="absolute -left-24 -top-24 h-72 w-72 rounded-full border border-white/20" />
-                    <div className="absolute -bottom-28 -right-24 h-80 w-80 rounded-full border border-white/20" />
+                <section className="relative hidden min-h-dvh overflow-hidden bg-[#62527A] lg:flex lg:items-center lg:justify-center">
 
-                    <div className="absolute right-7 top-7 inline-flex items-center gap-2 rounded-full border border-white/30 bg-white/15 px-4 py-2.5 text-xs font-medium text-white shadow-lg backdrop-blur-md xl:right-10 xl:top-10">
-                        <Heart size={15} fill="white" />
+                    {/* Background glow */}
+                    <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_40%,#8978A2_0%,#62527A_48%,#493D5B_100%)]" />
+
+                    {/* Decorative circles */}
+                    <div className="absolute -right-28 -top-28 h-[420px] w-[420px] rounded-full border border-white/10" />
+                    <div className="absolute -right-12 -top-12 h-[290px] w-[290px] rounded-full border border-white/10" />
+                    <div className="absolute -bottom-36 -left-32 h-[480px] w-[480px] rounded-full border border-white/10" />
+
+                    {/* Small decorative dots */}
+                    <div className="absolute left-[18%] top-[22%] h-3 w-3 rounded-full bg-[#E9C8E8]" />
+                    <div className="absolute right-[20%] top-[35%] h-2 w-2 rounded-full bg-white/70" />
+                    <div className="absolute bottom-[32%] left-[22%] h-2.5 w-2.5 rounded-full bg-[#AFA0C8]" />
+
+                    {/* Top brand */}
+                    <div className="absolute right-8 top-8 z-20 flex items-center gap-3 rounded-full border border-white/20 bg-white/10 px-5 py-3 text-xs font-semibold text-white backdrop-blur-xl xl:right-12 xl:top-12">
+                        <Heart size={17} fill="#E9C8E8" stroke="#E9C8E8" />
                         سلامت مادر، آینده کودک
                     </div>
 
-                    <div className="absolute bottom-8 left-8 right-8 rounded-3xl border border-white/25 bg-white/15 p-6 shadow-2xl backdrop-blur-xl xl:bottom-10 xl:left-10 xl:right-10 xl:p-8">
-                        <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-white/20 text-white">
-                            <Heart size={25} fill="white" />
-                        </div>
+                    {/* Main illustration */}
+                    <div className="relative z-10 flex w-full flex-col items-center justify-center px-8 pb-20 pt-24">
 
-                        <span className="mb-2 block text-xs font-semibold text-white/80">
-                            همراه شما در مسیر مادر شدن
-                        </span>
+                        <div className="relative flex w-full max-w-[480px] items-center justify-center">
 
-                        <h2 className="mb-3 text-2xl font-black leading-relaxed text-white xl:text-3xl">
-                            هر قدم برای سلامت،
-                            <br />
-                            یک قدم برای آینده
-                        </h2>
+                            {/* Soft illustration background */}
+                            <div className="absolute h-[350px] w-[350px] rounded-full bg-white/[0.07] blur-2xl" />
 
-                        <p className="max-w-md text-xs leading-7 text-white/90 xl:text-sm">
-                            از دوران بارداری تا تولد و رشد کودک؛
-                            با آگاهی بیشتر، مراقبت بهتر و اطمینان خاطر
-                            در کنار خود و فرزندتان باشید.
-                        </p>
-
-                        <div className="mt-5 flex items-center gap-3 border-t border-white/25 pt-4">
-                            <div className="flex h-9 w-9 items-center justify-center rounded-full bg-white/20">
-                                <ShieldCheck size={18} className="text-white" />
+                            <div className="relative z-10 w-full">
+                                <MotherChildSticker />
                             </div>
-                            <p className="text-[11px] leading-6 text-white/80">
-                                آگاهی صحی، نخستین گام برای مراقبت بهتر است.
-                            </p>
+
                         </div>
+
+                        {/* Text */}
+                        <div className="mt-3 max-w-[490px] text-center">
+
+                            <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-4 py-2 text-xs font-medium text-white/90 backdrop-blur-md">
+                                <Sparkles size={14} />
+                                همراه شما در مسیر مادری
+                            </div>
+
+                            <h2 className="text-3xl font-black leading-[1.8] text-white xl:text-[38px]">
+                                عشق مادر،
+                                <span className="text-[#E9C8E8]"> دنیای کودک</span>
+                            </h2>
+
+                            <p className="mx-auto mt-3 max-w-[420px] text-sm leading-8 text-white/75">
+                                از نخستین روزهای بارداری تا رشد و پرورش کودک؛
+                                در هر قدم با آگاهی، مراقبت و اطمینان در کنار شما هستیم.
+                            </p>
+
+                        </div>
+
                     </div>
+
+                    {/* Bottom note */}
+                    <div className="absolute bottom-6 left-8 right-8 z-20 flex items-center justify-center gap-2 text-[11px] text-white/60">
+                        <ShieldCheck size={15} />
+                        مادر؛ همراه سلامت مادر و کودک
+                    </div>
+
                 </section>
+
             </div>
         </main>
     );

@@ -12,7 +12,8 @@ import {
     LogOut,
     Heart,
 } from "lucide-react";
-// import { createClient } from "@/lib/supabase/client";
+
+import { createClient } from "@/lib/supabase/client";
 
 const menuItems = [
     {
@@ -42,19 +43,35 @@ const menuItems = [
     },
 ];
 
-export default function DashboardSidebar() {
+export default function Sidebar() {
     const pathname = usePathname();
     const router = useRouter();
 
     async function handleLogout() {
         const supabase = createClient();
+
         await supabase.auth.signOut();
+
         router.replace("/auth/login");
         router.refresh();
     }
 
     return (
-        <aside className="hidden md:flex w-72 min-h-screen flex-col bg-white border-l border-[#EEE9F1] p-5">
+        <aside
+            dir="rtl"
+            className="
+                hidden md:flex
+                fixed right-0 top-0
+                z-50
+                h-screen w-72
+                flex-col
+                overflow-y-auto
+                bg-white
+                border-l border-[#EEE9F1]
+                p-5
+            "
+        >
+            {/* Logo */}
             <Link
                 href="/dashboard"
                 className="flex items-center gap-3 px-2 py-4 mb-8"
@@ -73,6 +90,7 @@ export default function DashboardSidebar() {
                 </div>
             </Link>
 
+            {/* Navigation */}
             <p className="text-xs text-gray-400 font-semibold px-3 mb-3">
                 منوی داشبورد
             </p>
@@ -80,8 +98,11 @@ export default function DashboardSidebar() {
             <nav className="flex flex-col gap-2">
                 {menuItems.map((item) => {
                     const Icon = item.icon;
+
                     const active =
-                        pathname === item.href;
+                        pathname === item.href ||
+                        (item.href !== "/dashboard" &&
+                            pathname.startsWith(item.href + "/"));
 
                     return (
                         <Link
@@ -93,6 +114,7 @@ export default function DashboardSidebar() {
                                 }`}
                         >
                             <Icon size={20} />
+
                             <span className="text-sm font-medium">
                                 {item.title}
                             </span>
@@ -101,11 +123,13 @@ export default function DashboardSidebar() {
                 })}
             </nav>
 
+            {/* Bottom Section */}
             <div className="mt-auto pt-6">
                 <div className="rounded-2xl bg-[#FBF9F6] p-4 mb-4">
                     <p className="text-sm font-semibold text-[#302B36]">
                         مراقبت از خود را فراموش نکنید
                     </p>
+
                     <p className="text-xs text-gray-500 mt-2 leading-6">
                         آگاهی و مراقبت منظم، بخشی از سلامت مادر و کودک است.
                     </p>
@@ -116,6 +140,7 @@ export default function DashboardSidebar() {
                     className="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-red-600 hover:bg-red-50 transition"
                 >
                     <LogOut size={19} />
+
                     <span className="text-sm font-medium">
                         خروج از حساب
                     </span>
