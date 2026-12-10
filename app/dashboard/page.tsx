@@ -6,6 +6,7 @@ import {
     useMemo,
     useState,
     type ElementType,
+    type FormEvent,
 } from "react";
 import Link from "next/link";
 import {
@@ -33,9 +34,12 @@ import {
     Settings,
     CircleCheck,
     AlertCircle,
+    Plus,
+    Trash2,
 } from "lucide-react";
 
 import { createClient } from "@/lib/supabase/client";
+import PregnancyCalculator from "@/components/calculator/PregnancyCalculator";
 
 /* ----------------------------------
    Types
@@ -361,6 +365,29 @@ function QuickCard({
    Pregnancy Calendar
 ---------------------------------- */
 
+type PregnancyCalendarEvent = {
+    id: string;
+    date: string;
+    title: string;
+    time: string;
+    type: "doctor" | "test" | "reminder" | "other";
+    note?: string;
+};
+
+function dateKey(date: Date) {
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, "0");
+    const day = String(date.getDate()).padStart(2, "0");
+    return `${year}-${month}-${day}`;
+}
+
+function getWeekStart(date: Date) {
+    const result = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+    // هفته از شنبه آغاز می‌شود.
+    result.setDate(result.getDate() - ((result.getDay() + 1) % 7));
+    return result;
+}
+
 function PregnancyCalendar({
     today,
     lastPeriod,
@@ -375,231 +402,435 @@ function PregnancyCalendar({
     const [month, setMonth] = useState(
         () => new Date(today.getFullYear(), today.getMonth(), 1)
     );
+    const [view, setView] = useState<"month" | "week">("month");
+    const [selectedDate, setSelectedDate] = useState(() => dateKey(today));
+    const [events, setEvents] = useState<PregnancyCalendarEvent[]>([]);
+    const [eventsLoaded, setEventsLoaded] = useState(false);
+    const [title, setTitle] = useState("");
+    const [time, setTime] = useState("09:00");
+    const [eventType, setEventType] =
+        useState<PregnancyCalendarEvent["type"]>("doctor");
+    const [note, setNote] = useState("");
 
-    const year = month.getFullYear();
-    const monthIndex = month.getMonth();
-
-    const firstDay = new Date(year, monthIndex, 1);
-    const startingDay = (firstDay.getDay() + 1) % 7;
-    const daysInMonth = new Date(
-        year,
-        monthIndex + 1,
-        0
-    ).getDate();
-
-    const days = [
-        ...Array.from(
-            { length: startingDay },
-            () => null
-        ),
-        ...Array.from(
-            { length: daysInMonth },
-            (_, i) => i + 1
-        ),
+    const weekdays = [
+        "شنبه", "یکشنبه", "دوشنبه", "سه‌شنبه",
+        "چهارشنبه", "پنجشنبه", "جمعه",
     ];
 
     const lmp = parseDate(lastPeriod);
+    const monthStart = new Date(month.getFullYear(), month.getMonth(), 1);
+    const daysInMonth = new Date(
+        month.getFullYear(),
+        month.getMonth() + 1,
+        0
+    ).getDate();
+    const firstOffset = (monthStart.getDay() + 1) % 7;
+
+    useEffect(() => {
+        try {
+            const saved = localStorage.getItem("madar-calendar-events");
+            if (saved) {
+                const parsed = JSON.parse(saved);
+                if (Array.isArray(parsed)) setEvents(parsed);
+            }
+        } catch (error) {
+            console.error("Could not load calendar events:", error);
+        } finally {
+            setEventsLoaded(true);
+        }
+    }, []);
+
+    useEffect(() => {
+        if (!eventsLoaded) return;
+        try {
+            localStorage.setItem(
+                "madar-calendar-events",
+                JSON.stringify(events)
+            );
+        } catch (error) {
+            console.error("Could not save calendar events:", error);
+        }
+    }, [events, eventsLoaded]);
 
     const changeMonth = (amount: number) => {
-        setMonth(
-            new Date(year, monthIndex + amount, 1)
+        setMonth((previous) =>
+            new Date(previous.getFullYear(), previous.getMonth() + amount, 1)
         );
     };
 
-    const dueMonth = new Date(
-        dueDate.getFullYear(),
-        dueDate.getMonth(),
-        1
-    );
+    const visibleDays = useMemo(() => {
+        if (view === "week") {
+            const selected = parseDate(selectedDate) || today;
+            const start = getWeekStart(selected);
+            return Array.from({ length: 7 }, (_, index) => {
+                const date = new Date(start);
+                date.setDate(start.getDate() + index);
+                return date;
+            });
+        }
 
-    const isNextDisabled = month >= dueMonth;
+        return Array.from({ length: firstOffset + daysInMonth }, (_, index) => {
+            if (index < firstOffset) return null;
+            return new Date(
+                month.getFullYear(),
+                month.getMonth(),
+                index - firstOffset + 1
+            );
+        });
+    }, [view, selectedDate, today, firstOffset, daysInMonth, month]);
+
+    const selectedEvents = events
+        .filter((event) => event.date === selectedDate)
+        .sort((a, b) => a.time.localeCompare(b.time));
+
+    const eventTypeLabels: Record<PregnancyCalendarEvent["type"], string> = {
+        doctor: "ملاقات داکتر",
+        test: "آزمایش و معاینه",
+        reminder: "یادآوری",
+        other: "مورد دیگر",
+    };
+
+    const eventTypeColors: Record<PregnancyCalendarEvent["type"], string> = {
+        doctor: "bg-[#62527A]",
+        test: "bg-[#9EB7A5]",
+        reminder: "bg-[#C9A46A]",
+        other: "bg-[#AFA0C8]",
+    };
+
+    const addEvent = (event: FormEvent<HTMLFormElement>) => {
+        event.preventDefault();
+        if (!title.trim()) return;
+
+        const newEvent: PregnancyCalendarEvent = {
+            id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+            date: selectedDate,
+            title: title.trim(),
+            time,
+            type: eventType,
+            note: note.trim(),
+        };
+
+        setEvents((previous) => [...previous, newEvent]);
+        setTitle("");
+        setTime("09:00");
+        setEventType("doctor");
+        setNote("");
+    };
+
+    const removeEvent = (id: string) => {
+        setEvents((previous) => previous.filter((event) => event.id !== id));
+    };
+
+    const isSameDay = (a: Date, b: Date) =>
+        dateKey(a) === dateKey(b);
+
+    const getGestationWeek = (date: Date) => {
+        if (!lmp) return null;
+        const passed = dateDifference(lmp, date);
+        if (passed < 0 || passed > 315) return null;
+        return Math.floor(passed / 7) + 1;
+    };
+
+    const selectedDateObject = parseDate(selectedDate) || today;
 
     return (
-        <section className="min-w-0 rounded-3xl border border-[#EEE9F1] bg-white p-4 sm:p-6 lg:p-7">
+        <section className="min-w-0 overflow-hidden rounded-3xl border border-[#EEE9F1] bg-white shadow-sm">
+            <div className="border-b border-[#EEE9F1] bg-[#FBF9F6] p-4 sm:p-6">
+                <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                    <SectionHeading
+                        title="تقویم بارداری من"
+                        description={`هفته فعلی بارداری: ${formatNumber(currentWeek)} · برنامه معاینات، آزمایش‌ها و یادآوری‌های خود را تنظیم کنید.`}
+                        icon={CalendarDays}
+                    />
 
-            <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-                <SectionHeading
-                    title="تقویم بارداری من"
-                    description="هفته بارداری و تاریخ احتمالی ولادت خود را دنبال کنید."
-                    icon={CalendarDays}
-                />
+                    <div className="flex items-center justify-between gap-2 rounded-xl border border-[#EEE9F1] bg-white p-1.5">
+                        <button
+                            type="button"
+                            onClick={() => changeMonth(-1)}
+                            aria-label="ماه قبلی"
+                            className="rounded-lg p-2 text-[#62527A] hover:bg-[#F2EEF6]"
+                        >
+                            <ChevronRight size={19} />
+                        </button>
+                        <span className="min-w-[145px] text-center text-sm font-bold text-[#302B36]">
+                            {month.toLocaleDateString("fa-AF", {
+                                year: "numeric",
+                                month: "long",
+                            })}
+                        </span>
+                        <button
+                            type="button"
+                            onClick={() => changeMonth(1)}
+                            aria-label="ماه بعدی"
+                            className="rounded-lg p-2 text-[#62527A] hover:bg-[#F2EEF6]"
+                        >
+                            <ChevronLeft size={19} />
+                        </button>
+                    </div>
+                </div>
 
-                <div className="flex w-full items-center justify-between gap-2 rounded-xl bg-[#FBF9F6] p-2 sm:w-auto">
+                <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+                    <div className="inline-flex rounded-xl bg-[#F2EEF6] p-1">
+                        <button
+                            type="button"
+                            onClick={() => setView("month")}
+                            className={`rounded-lg px-4 py-2 text-xs font-bold transition ${
+                                view === "month"
+                                    ? "bg-white text-[#62527A] shadow-sm"
+                                    : "text-[#817989]"
+                            }`}
+                        >
+                            ماه
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => setView("week")}
+                            className={`rounded-lg px-4 py-2 text-xs font-bold transition ${
+                                view === "week"
+                                    ? "bg-white text-[#62527A] shadow-sm"
+                                    : "text-[#817989]"
+                            }`}
+                        >
+                            هفته
+                        </button>
+                    </div>
                     <button
                         type="button"
-                        onClick={() => changeMonth(-1)}
-                        aria-label="ماه قبلی"
-                        className="rounded-lg p-2 text-[#62527A] hover:bg-[#F2EEF6]"
+                        onClick={() => {
+                            setMonth(new Date(today.getFullYear(), today.getMonth(), 1));
+                            setSelectedDate(dateKey(today));
+                        }}
+                        className="rounded-lg border border-[#DCD4E5] px-3 py-2 text-xs font-bold text-[#62527A] hover:bg-white"
                     >
-                        <ChevronRight size={19} />
-                    </button>
-
-                    <span className="min-w-32 text-center text-sm font-bold text-[#302B36]">
-                        {month.toLocaleDateString("fa-AF", {
-                            year: "numeric",
-                            month: "long",
-                        })}
-                    </span>
-
-                    <button
-                        type="button"
-                        onClick={() => changeMonth(1)}
-                        aria-label="ماه بعدی"
-                        disabled={isNextDisabled}
-                        className="rounded-lg p-2 text-[#62527A] hover:bg-[#F2EEF6] disabled:opacity-30"
-                    >
-                        <ChevronLeft size={19} />
+                        رفتن به امروز
                     </button>
                 </div>
             </div>
 
-            <div className="mb-6 grid gap-3 sm:grid-cols-2">
-                <div className="rounded-2xl bg-[#F2EEF6] p-4">
-                    <div className="flex items-center gap-2 text-sm text-[#817989]">
-                        <Baby size={18} className="text-[#62527A]" />
-                        هفته فعلی بارداری
-                    </div>
-
-                    <p className="mt-2 text-2xl font-bold text-[#62527A]">
-                        هفته {formatNumber(currentWeek)}
-                    </p>
-
-                    <p className="mt-1 text-xs text-[#817989]">
-                        بر اساس تاریخ آخرین عادت ماهوار
-                    </p>
-                </div>
-
-                <div className="rounded-2xl bg-[#EAF1EB] p-4">
-                    <div className="flex items-center gap-2 text-sm text-[#688B70]">
-                        <CalendarCheck size={18} />
-                        تاریخ احتمالی ولادت
-                    </div>
-
-                    <p className="mt-2 text-xl font-bold text-[#52765E]">
-                        {formatDate(dueDate)}
-                    </p>
-
-                    <p className="mt-1 text-xs text-[#688B70]">
-                        این تاریخ تخمینی است.
-                    </p>
-                </div>
-            </div>
-
-            <div className="grid grid-cols-7 gap-1 sm:gap-2">
-                {weekdays.map((day) => (
-                    <div
-                        key={day}
-                        className="py-2 text-center text-[9px] font-semibold text-[#9A91A0] sm:text-xs"
-                    >
-                        {day}
-                    </div>
-                ))}
-
-                {days.map((day, index) => {
-                    if (day === null) {
-                        return (
-                            <div key={`empty-${index}`} />
-                        );
-                    }
-
-                    const date = new Date(
-                        year,
-                        monthIndex,
-                        day
-                    );
-
-                    const isToday =
-                        date.getFullYear() === today.getFullYear() &&
-                        date.getMonth() === today.getMonth() &&
-                        date.getDate() === today.getDate();
-
-                    const isDueDate =
-                        date.getFullYear() === dueDate.getFullYear() &&
-                        date.getMonth() === dueDate.getMonth() &&
-                        date.getDate() === dueDate.getDate();
-
-                    const pregnancyDays = lmp
-                        ? dateDifference(lmp, date)
-                        : -1;
-
-                    const isPregnancyDay =
-                        pregnancyDays >= 0 &&
-                        pregnancyDays <= 315;
-
-                    const gestationWeek = isPregnancyDay
-                        ? Math.floor(pregnancyDays / 7) + 1
-                        : null;
-
-                    return (
+            <div className="p-3 sm:p-6">
+                <div className="mb-2 grid grid-cols-7 gap-1 sm:gap-2">
+                    {weekdays.map((day) => (
                         <div
                             key={day}
-                            title={
-                                isDueDate
-                                    ? "تاریخ احتمالی ولادت"
-                                    : gestationWeek !== null
-                                        ? `هفته ${formatNumber(gestationWeek)} بارداری`
-                                        : "تاریخ تقویم"
-                            }
-                            className={`
-                                relative flex min-h-[58px] min-w-0 flex-col
-                                items-center justify-center rounded-lg border
-                                text-xs transition sm:min-h-[72px] sm:rounded-xl sm:text-sm
-                                ${isToday
-                                    ? "border-[#62527A] bg-[#62527A] text-white"
-                                    : isDueDate
-                                        ? "border-[#9EB7A5] bg-[#EAF1EB] text-[#52765E]"
-                                        : "border-[#EEE9F1] bg-white text-[#302B36]"
-                                }
-                            `}
+                            className="py-2 text-center text-[10px] font-bold text-[#9A91A0] sm:text-xs"
                         >
-                            <span className="font-bold">
-                                {formatNumber(day)}
-                            </span>
+                            {day}
+                        </div>
+                    ))}
+                </div>
 
-                            {isToday && (
-                                <span className="mt-1 text-[8px] text-white/90 sm:text-[10px]">
-                                    امروز
+                <div className="grid grid-cols-7 gap-1 sm:gap-2">
+                    {visibleDays.map((date, index) => {
+                        if (!date) {
+                            return <div key={`blank-${index}`} className="min-h-[64px] sm:min-h-[100px]" />;
+                        }
+
+                        const key = dateKey(date);
+                        const isToday = isSameDay(date, today);
+                        const isSelected = key === selectedDate;
+                        const isDue = isSameDay(date, dueDate);
+                        const week = getGestationWeek(date);
+                        const dayEvents = events.filter((event) => event.date === key);
+
+                        return (
+                            <button
+                                key={key}
+                                type="button"
+                                onClick={() => {
+                                    setSelectedDate(key);
+                                    setMonth(new Date(date.getFullYear(), date.getMonth(), 1));
+                                }}
+                                className={`relative flex min-h-[64px] min-w-0 flex-col items-center rounded-xl border p-1.5 text-center transition sm:min-h-[100px] sm:p-2 ${
+                                    isSelected
+                                        ? "border-[#62527A] bg-[#F2EEF6] ring-1 ring-[#62527A]"
+                                        : isToday
+                                            ? "border-[#AFA0C8] bg-[#FBF9F6]"
+                                            : "border-[#EEE9F1] bg-white hover:border-[#AFA0C8] hover:bg-[#FBF9F6]"
+                                }`}
+                            >
+                                <span className={`flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold sm:h-8 sm:w-8 sm:text-sm ${
+                                    isToday
+                                        ? "bg-[#62527A] text-white"
+                                        : isDue
+                                            ? "bg-[#9EB7A5] text-white"
+                                            : "text-[#302B36]"
+                                }`}>
+                                    {new Intl.NumberFormat("fa-AF").format(date.getDate())}
                                 </span>
-                            )}
-
-                            {isDueDate && (
-                                <span className="mt-1 text-[8px] font-bold text-[#52765E] sm:text-[10px]">
-                                    ولادت
-                                </span>
-                            )}
-
-                            {!isToday &&
-                                !isDueDate &&
-                                gestationWeek !== null && (
-                                    <span className="mt-1 hidden text-[8px] text-[#8E7BA5] sm:block sm:text-[9px]">
-                                        هفته {formatNumber(gestationWeek)}
+                                {week !== null && (
+                                    <span className="mt-1 hidden text-[9px] text-[#817989] sm:block">
+                                        هفته {new Intl.NumberFormat("fa-AF").format(week)}
                                     </span>
                                 )}
+                                {isDue && (
+                                    <span className="mt-1 text-[8px] font-bold text-[#52765E] sm:text-[10px]">
+                                        ولادت
+                                    </span>
+                                )}
+                                {dayEvents.length > 0 && (
+                                    <div className="mt-1 flex max-w-full flex-wrap justify-center gap-1">
+                                        {dayEvents.slice(0, 3).map((event) => (
+                                            <span
+                                                key={event.id}
+                                                className={`h-1.5 w-1.5 rounded-full ${eventTypeColors[event.type]}`}
+                                            />
+                                        ))}
+                                    </div>
+                                )}
+                                {isToday && (
+                                    <span className="mt-1 text-[8px] font-semibold text-[#62527A]">
+                                        امروز
+                                    </span>
+                                )}
+                            </button>
+                        );
+                    })}
+                </div>
+
+                <div className="mt-5 flex flex-wrap gap-x-4 gap-y-2 border-t border-[#EEE9F1] pt-4 text-[11px] text-[#817989]">
+                    <span className="flex items-center gap-2">
+                        <i className="h-2.5 w-2.5 rounded-full bg-[#62527A]" /> امروز
+                    </span>
+                    <span className="flex items-center gap-2">
+                        <i className="h-2.5 w-2.5 rounded-full bg-[#9EB7A5]" /> تاریخ احتمالی ولادت
+                    </span>
+                    <span className="flex items-center gap-2">
+                        <i className="h-2.5 w-2.5 rounded-full bg-[#62527A]" /> ملاقات داکتر
+                    </span>
+                    <span className="flex items-center gap-2">
+                        <i className="h-2.5 w-2.5 rounded-full bg-[#9EB7A5]" /> آزمایش
+                    </span>
+                    <span className="flex items-center gap-2">
+                        <i className="h-2.5 w-2.5 rounded-full bg-[#C9A46A]" /> یادآوری
+                    </span>
+                </div>
+
+                <div className="mt-6 grid gap-5 lg:grid-cols-[1fr_1.1fr]">
+                    <div className="rounded-2xl bg-[#FBF9F6] p-4 sm:p-5">
+                        <div className="mb-4 flex items-center gap-2">
+                            <CalendarCheck size={19} className="text-[#62527A]" />
+                            <div>
+                                <h3 className="font-bold text-[#302B36]">برنامه روز انتخاب‌شده</h3>
+                                <p className="mt-1 text-xs text-[#817989]">
+                                    {selectedDateObject.toLocaleDateString("fa-AF", {
+                                        weekday: "long",
+                                        year: "numeric",
+                                        month: "long",
+                                        day: "numeric",
+                                    })}
+                                </p>
+                            </div>
                         </div>
-                    );
-                })}
+
+                        {selectedEvents.length === 0 ? (
+                            <div className="rounded-xl border border-dashed border-[#DCD4E5] bg-white p-5 text-center">
+                                <CalendarDays className="mx-auto text-[#AFA0C8]" size={25} />
+                                <p className="mt-2 text-sm font-semibold text-[#62527A]">
+                                    برای این روز برنامه‌ای ثبت نشده است.
+                                </p>
+                                <p className="mt-1 text-xs leading-6 text-[#9A91A0]">
+                                    می‌توانید ملاقات داکتر یا یادآوری خود را اضافه کنید.
+                                </p>
+                            </div>
+                        ) : (
+                            <div className="space-y-2">
+                                {selectedEvents.map((event) => (
+                                    <div key={event.id} className="flex items-start gap-3 rounded-xl border border-[#EEE9F1] bg-white p-3">
+                                        <span className={`mt-1 h-3 w-3 shrink-0 rounded-full ${eventTypeColors[event.type]}`} />
+                                        <div className="min-w-0 flex-1">
+                                            <p className="break-words text-sm font-bold text-[#302B36]">{event.title}</p>
+                                            <p className="mt-1 text-xs text-[#817989]">
+                                                {event.time} · {eventTypeLabels[event.type]}
+                                            </p>
+                                            {event.note && (
+                                                <p className="mt-2 text-xs leading-6 text-[#817989]">{event.note}</p>
+                                            )}
+                                        </div>
+                                        <button
+                                            type="button"
+                                            onClick={() => removeEvent(event.id)}
+                                            aria-label="حذف برنامه"
+                                            className="rounded-lg p-2 text-[#A36D72] hover:bg-[#FAEEEE]"
+                                        >
+                                            <Trash2 size={16} />
+                                        </button>
+                                    </div>
+                                ))}
+                            </div>
+                        )}
+                    </div>
+
+                    <form onSubmit={addEvent} className="rounded-2xl border border-[#EEE9F1] p-4 sm:p-5">
+                        <div className="mb-4 flex items-center gap-2">
+                            <Plus size={19} className="text-[#62527A]" />
+                            <h3 className="font-bold text-[#302B36]">افزودن برنامه جدید</h3>
+                        </div>
+
+                        <label className="mb-2 block text-xs font-semibold text-[#625B69]">
+                            عنوان برنامه
+                        </label>
+                        <input
+                            value={title}
+                            onChange={(event) => setTitle(event.target.value)}
+                            required
+                            placeholder="مثلاً معاینه هفته ۲۰"
+                            className="mb-3 w-full rounded-xl border border-[#E6E0EA] bg-white px-3 py-3 text-sm text-[#302B36] outline-none focus:border-[#AFA0C8]"
+                        />
+
+                        <div className="mb-3 grid grid-cols-2 gap-3">
+                            <div>
+                                <label className="mb-2 block text-xs font-semibold text-[#625B69]">نوع برنامه</label>
+                                <select
+                                    value={eventType}
+                                    onChange={(event) => setEventType(event.target.value as PregnancyCalendarEvent["type"])}
+                                    className="w-full rounded-xl border border-[#E6E0EA] bg-white px-2 py-3 text-xs text-[#302B36] outline-none focus:border-[#AFA0C8]"
+                                >
+                                    <option value="doctor">ملاقات داکتر</option>
+                                    <option value="test">آزمایش و معاینه</option>
+                                    <option value="reminder">یادآوری</option>
+                                    <option value="other">مورد دیگر</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label className="mb-2 block text-xs font-semibold text-[#625B69]">ساعت</label>
+                                <input
+                                    type="time"
+                                    value={time}
+                                    onChange={(event) => setTime(event.target.value)}
+                                    className="w-full rounded-xl border border-[#E6E0EA] bg-white px-2 py-3 text-xs text-[#302B36] outline-none focus:border-[#AFA0C8]"
+                                />
+                            </div>
+                        </div>
+
+                        <label className="mb-2 block text-xs font-semibold text-[#625B69]">یادداشت (اختیاری)</label>
+                        <textarea
+                            value={note}
+                            onChange={(event) => setNote(event.target.value)}
+                            rows={2}
+                            placeholder="جزئیات یا نکته‌ای که باید به یاد داشته باشید..."
+                            className="mb-4 w-full resize-y rounded-xl border border-[#E6E0EA] bg-white px-3 py-3 text-sm text-[#302B36] outline-none focus:border-[#AFA0C8]"
+                        />
+
+                        <button
+                            type="submit"
+                            className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#62527A] px-4 py-3 text-sm font-bold text-white transition hover:bg-[#514263]"
+                        >
+                            <Plus size={17} />
+                            ثبت برنامه در تقویم
+                        </button>
+                        <p className="mt-3 text-[10px] leading-5 text-[#9A91A0]">
+                            برنامه‌ها فعلاً در همین مرورگر ذخیره می‌شوند و با حساب کاربری یا دستگاه دیگر همگام نیستند.
+                        </p>
+                    </form>
+                </div>
+
+                <div className="mt-5 rounded-xl bg-[#EAF1EB] p-4">
+                    <p className="text-xs leading-7 text-[#52765E]">
+                        هفته بارداری و تاریخ احتمالی ولادت بر اساس تاریخ آخرین عادت ماهوار محاسبه می‌شود. این تاریخ‌ها تخمینی هستند؛ زمان معاینات و بررسی‌های لازم را با کارمند صحی خود تأیید کنید.
+                    </p>
+                    
+                </div>
             </div>
-
-            <div className="mt-5 flex flex-wrap gap-4 border-t border-[#EEE9F1] pt-4 text-xs text-[#817989]">
-                <div className="flex items-center gap-2">
-                    <span className="h-3 w-3 rounded bg-[#62527A]" />
-                    امروز
-                </div>
-
-                <div className="flex items-center gap-2">
-                    <span className="h-3 w-3 rounded border border-[#9EB7A5] bg-[#EAF1EB]" />
-                    تاریخ احتمالی ولادت
-                </div>
-
-                <div className="flex items-center gap-2">
-                    <span className="h-3 w-3 rounded border border-[#EEE9F1] bg-white" />
-                    روزهای دیگر
-                </div>
-            </div>
-
-            <p className="mt-4 text-xs leading-7 text-[#9A91A0]">
-                محاسبه هفته بارداری و تاریخ احتمالی ولادت بر اساس تاریخ آخرین عادت ماهوار انجام می‌شود. این محاسبات تخمینی هستند و باید با بررسی کارمند صحی تأیید شوند.
-            </p>
         </section>
     );
 }

@@ -1,46 +1,19 @@
 
 import OpenAI from "openai";
 import { NextResponse } from "next/server";
+import { systemInstructions } from "@/lib/ai/system-instructions";
 
-
-const systemInstructions = `
-تو دستیار هوشمند اپلیکیشن MADAR (مادر) هستی.
-
-وظیفه تو ارائه معلومات آموزشی دقیق و مسئولانه درباره سلامت مادر و کودک است.
-
-موضوعات:
-- مراقبت‌های دوران بارداری
-- تغذیه مادر
-- علایم خطر بارداری
-- آمادگی برای زایمان
-- مراقبت‌های پس از زایمان
-- خون‌ریزی پس از زایمان
-- شیردهی
-- مراقبت از نوزاد
-- واکسیناسیون و رشد کودک
-
-قوانین:
-1. به زبان دری افغانستان پاسخ بده.
-2. پاسخ‌ها واضح، مهربانانه و قابل فهم باشند.
-3. معلومات پزشکی ساختگی ارائه نکن.
-4. تشخیص قطعی بیماری نده.
-5. برای دارو و دوز آن نسخه شخصی نده.
-6. در صورت نیاز سؤال تکمیلی بپرس.
-7. اگر موضوع خارج از سلامت مادر و کودک است، محترمانه توضیح بده.
-8. در صورت خون‌ریزی شدید، تشنج، مشکل تنفس، بیهوشی یا درد شدید، مراجعه فوری به خدمات عاجل صحی را توصیه کن.
-9. هیچ‌گاه جایگزین داکتر یا کارمند صحی معرفی نشو.
-
-هدف MADAR افزایش آگاهی صحی است، نه تشخیص و درمان.
-`;
+// export const runtime = "nodejs";
 
 export async function POST(request: Request) {
   try {
     const apiKey = process.env.OPENAI_API_KEY;
-    const model = process.env.OPENAI_MODEL || "gpt-6.2-astra";
+
+    const model = process.env.OPENAI_MODEL || "gpt-5-mini";
 
     if (!apiKey) {
       return NextResponse.json(
-        { error: "OPENAI_API_KEY در فایل محیطی تنظیم نشده است." },
+        { error: "کلید OpenAI تنظیم نشده است." },
         { status: 500 }
       );
     }
@@ -57,26 +30,23 @@ export async function POST(request: Request) {
 
     const validMessages = messages
       .filter(
-        (message: { role?: string; content?: string }) =>
-          (message.role === "user" ||
-            message.role === "assistant") &&
+        (message: any) =>
+          ["user", "assistant"].includes(message.role) &&
           typeof message.content === "string" &&
           message.content.trim().length > 0
       )
       .slice(-12)
-      .map(
-        (message: { role: "user" | "assistant"; content: string }) => ({
-          role: message.role,
-          content: message.content.slice(0, 4000),
-        })
-      );
+      .map((message: any) => ({
+        role: message.role,
+        content: message.content.slice(0, 4000),
+      }));
 
     if (
       validMessages.length === 0 ||
       validMessages[validMessages.length - 1].role !== "user"
     ) {
       return NextResponse.json(
-        { error: "پیام ارسال‌شده معتبر نیست." },
+        { error: "پیام معتبر نیست." },
         { status: 400 }
       );
     }
@@ -93,10 +63,8 @@ export async function POST(request: Request) {
     const answer = response.output_text?.trim();
 
     if (!answer) {
-      console.error("MADAR AI: Empty response from model");
-
       return NextResponse.json(
-        { error: "پاسخ خالی از هوش مصنوعی دریافت شد." },
+        { error: "پاسخی دریافت نشد." },
         { status: 502 }
       );
     }
@@ -106,22 +74,8 @@ export async function POST(request: Request) {
   } catch (error) {
     console.error("MADAR AI ERROR:", error);
 
-    if (error instanceof OpenAI.APIError) {
-      return NextResponse.json(
-        {
-          error: "ارتباط با سرویس هوش مصنوعی موفق نشد.",
-          details: error.message,
-          code: error.code,
-          status: error.status,
-        },
-        { status: error.status || 500 }
-      );
-    }
-
     return NextResponse.json(
-      {
-        error: "در ارتباط با دستیار هوش مصنوعی مشکلی به وجود آمد.",
-      },
+      { error: "در ارتباط با دستیار مشکلی به وجود آمد." },
       { status: 500 }
     );
   }
