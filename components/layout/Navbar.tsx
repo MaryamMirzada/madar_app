@@ -14,6 +14,7 @@ const navigation = [
     { label: "مقالات", href: "/articles" },
     { label: "محاسبه‌گر", href: "/calculator" },
     { label: "خدمات ما", href: "/services" },
+    { label: "درباره ما", href: "/about" },
     { label: "آموزش صحت", href: "/health_education" },
 ];
 

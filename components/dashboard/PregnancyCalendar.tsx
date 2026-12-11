@@ -15,7 +15,6 @@ import {
     CalendarCheck,
     FlaskConical,
     Bell,
-    MapPin,
 } from "lucide-react";
 
 import {
@@ -36,8 +35,8 @@ type CalendarEvent = {
 type Props = {
     today: Date;
     lastPeriod: string;
-    dueDate: Date;
-    currentWeek: number;
+    dueDate: Date | null;
+    currentWeek: number | null;
 };
 
 const STORAGE_KEY = "madar-calendar-events";
@@ -87,12 +86,57 @@ function dateKey(date: Date) {
     return `${y}-${m}-${d}`;
 }
 
-function parseDate(value: string) {
-    const [y, m, d] = value.split("-").map(Number);
+function parseDate(value?: string) {
+    if (!value) return new Date(NaN);
 
-    if (!y || !m || !d) return new Date(NaN);
+    const parts = value.split("-").map(Number);
 
-    return new Date(y, m - 1, d);
+    if (
+        parts.length !== 3 ||
+        parts.some(Number.isNaN)
+    ) {
+        return new Date(NaN);
+    }
+
+    const [year, month, day] = parts;
+
+    // پشتیبانی از تاریخ شمسی با فرمت YYYY-MM-DD
+    if (year >= 1300 && year <= 1500) {
+        try {
+            const result = toGregorian(year, month, day);
+
+            const date = new Date(
+                result.gy,
+                result.gm - 1,
+                result.gd
+            );
+
+            if (
+                date.getFullYear() !== result.gy ||
+                date.getMonth() !== result.gm - 1 ||
+                date.getDate() !== result.gd
+            ) {
+                return new Date(NaN);
+            }
+
+            return date;
+        } catch {
+            return new Date(NaN);
+        }
+    }
+
+    // تاریخ میلادی
+    const date = new Date(year, month - 1, day);
+
+    if (
+        date.getFullYear() !== year ||
+        date.getMonth() !== month - 1 ||
+        date.getDate() !== day
+    ) {
+        return new Date(NaN);
+    }
+
+    return date;
 }
 
 function addDays(date: Date, amount: number) {
@@ -119,10 +163,17 @@ function differenceInDays(first: Date, second: Date) {
 
 function jalaliDate(jy: number, jm: number, jd: number) {
     const result = toGregorian(jy, jm, jd);
-    return new Date(result.gy, result.gm - 1, result.gd);
+
+    return new Date(
+        result.gy,
+        result.gm - 1,
+        result.gd
+    );
 }
 
 function formatDate(date: Date) {
+    if (Number.isNaN(date.getTime())) return "تاریخ نامعتبر";
+
     return date.toLocaleDateString("fa-AF-u-ca-persian", {
         year: "numeric",
         month: "long",
@@ -154,7 +205,11 @@ export default function PregnancyCalendar({
 
     const [month, setMonth] = useState(() => {
         const j = toJalaali(today);
-        return { jy: j.jy, jm: j.jm };
+
+        return {
+            jy: j.jy,
+            jm: j.jm,
+        };
     });
 
     const [events, setEvents] = useState<CalendarEvent[]>([]);
@@ -178,7 +233,9 @@ export default function PregnancyCalendar({
         [lastPeriod]
     );
 
-    // Load saved events
+    const validLmp = !Number.isNaN(lmp.getTime());
+
+    // بارگذاری برنامه‌های ذخیره‌شده
     useEffect(() => {
         try {
             const saved = localStorage.getItem(STORAGE_KEY);
@@ -187,7 +244,19 @@ export default function PregnancyCalendar({
                 const parsed = JSON.parse(saved);
 
                 if (Array.isArray(parsed)) {
-                    setEvents(parsed);
+                    const validEvents = parsed.filter(
+                        (event): event is CalendarEvent =>
+                            event &&
+                            typeof event.id === "string" &&
+                            typeof event.title === "string" &&
+                            typeof event.date === "string" &&
+                            typeof event.time === "string" &&
+                            ["doctor", "test", "reminder", "other"].includes(
+                                event.type
+                            )
+                    );
+
+                    setEvents(validEvents);
                 }
             }
         } catch (error) {
@@ -197,7 +266,7 @@ export default function PregnancyCalendar({
         }
     }, []);
 
-    // Save events
+    // ذخیره برنامه‌ها
     useEffect(() => {
         if (!loaded) return;
 
@@ -211,7 +280,7 @@ export default function PregnancyCalendar({
         }
     }, [events, loaded]);
 
-    // Generate visible calendar dates
+    // ساخت روزهای قابل نمایش
     const visibleDays = useMemo(() => {
         if (view === "week") {
             const start = startOfWeek(selected);
@@ -240,6 +309,7 @@ export default function PregnancyCalendar({
         );
     }, [view, selected, month]);
 
+    // برنامه‌های تاریخ انتخاب‌شده
     const selectedEvents = useMemo(
         () =>
             events
@@ -248,6 +318,7 @@ export default function PregnancyCalendar({
         [events, selectedDate]
     );
 
+    // تغییر ماه
     function changeMonth(amount: number) {
         const total = month.jy * 12 + month.jm - 1 + amount;
 
@@ -256,9 +327,12 @@ export default function PregnancyCalendar({
 
         setMonth({ jy, jm });
 
-        setSelectedDate(dateKey(jalaliDate(jy, jm, 1)));
+        setSelectedDate(
+            dateKey(jalaliDate(jy, jm, 1))
+        );
     }
 
+    // تغییر هفته
     function changeWeek(amount: number) {
         const next = addDays(selected, amount * 7);
         const j = toJalaali(next);
@@ -267,13 +341,19 @@ export default function PregnancyCalendar({
         setMonth({ jy: j.jy, jm: j.jm });
     }
 
+    // انتخاب یک روز
     function selectDay(date: Date) {
         setSelectedDate(dateKey(date));
 
         const j = toJalaali(date);
-        setMonth({ jy: j.jy, jm: j.jm });
+
+        setMonth({
+            jy: j.jy,
+            jm: j.jm,
+        });
     }
 
+    // ثبت برنامه جدید
     function addEvent(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
 
@@ -297,13 +377,12 @@ export default function PregnancyCalendar({
         setShowForm(false);
     }
 
+    // حذف برنامه
     function deleteEvent(id: string) {
         setEvents((previous) =>
             previous.filter((event) => event.id !== id)
         );
     }
-
-    const isPregnant = !Number.isNaN(lmp.getTime());
 
     const monthLabel = jalaliDate(month.jy, month.jm, 1)
         .toLocaleDateString("fa-AF-u-ca-persian", {
@@ -339,6 +418,7 @@ export default function PregnancyCalendar({
 
                 <div className="flex items-center gap-2 rounded-xl bg-[#FBF9F6] p-1">
                     <button
+                        type="button"
                         onClick={() => setView("month")}
                         className={`rounded-lg px-4 py-2 text-sm font-semibold ${view === "month"
                                 ? "bg-[#62527A] text-white"
@@ -349,6 +429,7 @@ export default function PregnancyCalendar({
                     </button>
 
                     <button
+                        type="button"
                         onClick={() => setView("week")}
                         className={`rounded-lg px-4 py-2 text-sm font-semibold ${view === "week"
                                 ? "bg-[#62527A] text-white"
@@ -371,24 +452,32 @@ export default function PregnancyCalendar({
                     </p>
 
                     <p className="mt-1 text-xl font-bold text-[#62527A]">
-                        هفته {persianNumber(currentWeek)}
+                        {currentWeek
+                            ? `هفته ${persianNumber(currentWeek)}`
+                            : "تاریخ ثبت نشده"}
                     </p>
                 </div>
 
                 <div className="rounded-2xl bg-[#EAF1EB] p-4">
-                    <CalendarCheck className="mb-2 text-[#688B70]" size={21} />
+                    <CalendarCheck
+                        className="mb-2 text-[#688B70]"
+                        size={21}
+                    />
 
                     <p className="text-xs text-[#688B70]">
                         تاریخ احتمالی ولادت
                     </p>
 
                     <p className="mt-1 text-sm font-bold text-[#52765E]">
-                        {formatDate(dueDate)}
+                        {dueDate ? formatDate(dueDate) : "ثبت نشده"}
                     </p>
                 </div>
 
                 <div className="rounded-2xl bg-[#FBF9F6] p-4">
-                    <CalendarDays className="mb-2 text-[#62527A]" size={21} />
+                    <CalendarDays
+                        className="mb-2 text-[#62527A]"
+                        size={21}
+                    />
 
                     <p className="text-xs text-[#817989]">
                         تاریخ انتخاب‌شده
@@ -438,7 +527,7 @@ export default function PregnancyCalendar({
                 </button>
             </div>
 
-            {/* Weekdays */}
+            {/* Weekdays and days */}
 
             <div className="mt-5 grid grid-cols-7 gap-1 sm:gap-2">
                 {weekdays.map((day) => (
@@ -450,12 +539,13 @@ export default function PregnancyCalendar({
                     </div>
                 ))}
 
-                {/* Days */}
-
                 {visibleDays.map((date, index) => {
                     if (!date) {
                         return (
-                            <div key={`empty-${index}`} className="min-h-[65px] sm:min-h-[90px]" />
+                            <div
+                                key={`empty-${index}`}
+                                className="min-h-[65px] sm:min-h-[90px]"
+                            />
                         );
                     }
 
@@ -465,7 +555,7 @@ export default function PregnancyCalendar({
                     const isToday = key === dateKey(today);
                     const isSelected = key === selectedDate;
 
-                    const pregnancyDays = isPregnant
+                    const pregnancyDays = validLmp
                         ? differenceInDays(lmp, date)
                         : -1;
 
@@ -475,9 +565,11 @@ export default function PregnancyCalendar({
                             : null;
 
                     const isCurrentWeek =
+                        currentWeek !== null &&
                         gestationWeek === currentWeek;
 
                     const isDue =
+                        dueDate !== null &&
                         key === dateKey(dueDate);
 
                     const dayEvents = events.filter(
@@ -602,6 +694,7 @@ export default function PregnancyCalendar({
                         className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#62527A] px-4 py-3 text-sm font-bold text-white transition hover:bg-[#514263]"
                     >
                         {showForm ? <X size={17} /> : <Plus size={17} />}
+
                         {showForm ? "بستن" : "ثبت تاریخ مهم"}
                     </button>
                 </div>
@@ -636,14 +729,24 @@ export default function PregnancyCalendar({
                                 <select
                                     value={type}
                                     onChange={(e) =>
-                                        setType(e.target.value as CalendarEvent["type"])
+                                        setType(
+                                            e.target.value as CalendarEvent["type"]
+                                        )
                                     }
                                     className="w-full rounded-xl border border-[#EEE9F1] bg-white px-4 py-3 text-sm outline-none focus:border-[#62527A]"
                                 >
-                                    <option value="doctor">نوبت داکتر</option>
-                                    <option value="test">آزمایش صحی</option>
-                                    <option value="reminder">یادآوری</option>
-                                    <option value="other">تاریخ مهم</option>
+                                    <option value="doctor">
+                                        نوبت داکتر
+                                    </option>
+                                    <option value="test">
+                                        آزمایش صحی
+                                    </option>
+                                    <option value="reminder">
+                                        یادآوری
+                                    </option>
+                                    <option value="other">
+                                        تاریخ مهم
+                                    </option>
                                 </select>
                             </div>
 
@@ -710,7 +813,9 @@ export default function PregnancyCalendar({
                                 >
                                     <div
                                         className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl"
-                                        style={{ backgroundColor: config.background }}
+                                        style={{
+                                            backgroundColor: config.background,
+                                        }}
                                     >
                                         <Icon
                                             size={20}
@@ -728,7 +833,8 @@ export default function PregnancyCalendar({
                                                 className="rounded-full px-2 py-1 text-[10px]"
                                                 style={{
                                                     color: config.color,
-                                                    backgroundColor: config.background,
+                                                    backgroundColor:
+                                                        config.background,
                                                 }}
                                             >
                                                 {config.label}
