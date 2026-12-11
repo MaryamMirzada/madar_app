@@ -16,7 +16,7 @@ export default function DashboardLayout({
             <DashboardSidebar />
 
             <main className="min-h-screen w-full min-w-0 px-3 py-5 md:mr-72 md:w-[calc(100%-18rem)] sm:px-5 lg:px-8">
-                <DashboardHeader />
+                {/* <DashboardHeader /> */}
 
                 {children}
             </main>

@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
     Bell,
     BellRing,
@@ -10,6 +10,7 @@ import {
     CheckCircle2,
     Clock,
     Heart,
+    HeartPulse,
     Info,
     Milk,
     Plus,
@@ -17,9 +18,14 @@ import {
     Stethoscope,
     Syringe,
     Trash2,
-    Pill,
     Baby,
     Utensils,
+    Pill,
+    X,
+    Sparkles,
+    CalendarCheck,
+    CircleAlert,
+    BellOff,
 } from "lucide-react";
 
 type StatusId =
@@ -70,14 +76,17 @@ const DONE_KEY = "madar-reminders-done";
 const CUSTOM_KEY = "madar-custom-reminders";
 const TIME_KEY = "madar-reminder-time";
 const NOTIFICATION_KEY = "madar-notification-enabled";
+const SENT_KEY = "madar-reminder-notifications-sent";
+const DAILY_SENT_KEY = "madar-notification-last-date";
 
 const todayKey = () => {
     const now = new Date();
-    const year = now.getFullYear();
-    const month = String(now.getMonth() + 1).padStart(2, "0");
-    const day = String(now.getDate()).padStart(2, "0");
 
-    return `${year}-${month}-${day}`;
+    return [
+        now.getFullYear(),
+        String(now.getMonth() + 1).padStart(2, "0"),
+        String(now.getDate()).padStart(2, "0"),
+    ].join("-");
 };
 
 const formatDate = (value: string) => {
@@ -105,29 +114,28 @@ const addMonths = (date: Date, months: number) => {
 };
 
 const dateToKey = (date: Date) => {
-    const year = date.getFullYear();
-    const month = String(date.getMonth() + 1).padStart(2, "0");
-    const day = String(date.getDate()).padStart(2, "0");
-
-    return `${year}-${month}-${day}`;
+    return [
+        date.getFullYear(),
+        String(date.getMonth() + 1).padStart(2, "0"),
+        String(date.getDate()).padStart(2, "0"),
+    ].join("-");
 };
 
 const daysBetween = (first: Date, second: Date) =>
     Math.floor(
-        (second.getTime() - first.getTime()) / (1000 * 60 * 60 * 24)
+        (second.getTime() - first.getTime()) /
+        (1000 * 60 * 60 * 24)
     );
 
 function getPregnancyWeek(lastPeriod?: string) {
     if (!lastPeriod) return null;
 
     const start = new Date(`${lastPeriod}T00:00:00`);
-    const today = new Date();
+    const days = daysBetween(start, new Date());
 
-    if (Number.isNaN(start.getTime())) return null;
-
-    const days = daysBetween(start, today);
-
-    if (days < 0 || days > 315) return null;
+    if (Number.isNaN(start.getTime()) || days < 0 || days > 315) {
+        return null;
+    }
 
     return Math.floor(days / 7);
 }
@@ -149,46 +157,212 @@ function getVaccineSchedule(birthDate?: string) {
 
     if (Number.isNaN(birth.getTime())) return [];
 
-    const schedule = [
+    return [
         {
             id: "birth",
             title: "واکسین‌های هنگام تولد",
-            description: "بررسی کارت واکسین برای واکسین‌های زمان تولد.",
+            description: "کارت واکسین طفل را برای بررسی واکسین‌های زمان تولد به مرکز صحی ببرید.",
             date: birth,
         },
         {
             id: "6weeks",
             title: "واکسین‌های ۶ هفتگی",
-            description: "بررسی نوبت واکسین طفل در مرکز صحی.",
+            description: "نوبت واکسین طفل را در مرکز صحی بررسی کنید.",
             date: addDays(birth, 42),
         },
         {
             id: "10weeks",
             title: "واکسین‌های ۱۰ هفتگی",
-            description: "بررسی نوبت بعدی واکسین طفل.",
+            description: "نوبت بعدی واکسین طفل را بررسی کنید.",
             date: addDays(birth, 70),
         },
         {
             id: "14weeks",
             title: "واکسین‌های ۱۴ هفتگی",
-            description: "بررسی واکسین‌های نوبت چهارده هفتگی.",
+            description: "کارت واکسین طفل را برای نوبت چهارده هفتگی بررسی کنید.",
             date: addDays(birth, 98),
         },
         {
             id: "9months",
             title: "واکسین‌های ۹ ماهگی",
-            description: "بررسی واکسین‌های این مرحله در کارت واکسین.",
+            description: "واکسین‌های مورد نیاز این مرحله را از مرکز صحی بپرسید.",
             date: addMonths(birth, 9),
         },
         {
             id: "18months",
             title: "واکسین‌های ۱۸ ماهگی",
-            description: "بررسی نوبت واکسین‌های ۱۸ ماهگی.",
+            description: "نوبت واکسین‌های ۱۸ ماهگی طفل را بررسی کنید.",
             date: addMonths(birth, 18),
         },
     ];
+}
 
-    return schedule;
+const pregnancyReminders: Reminder[] = [
+    {
+        id: "pregnancy-iron-folic",
+        title: "مکمل آهن و فولیک‌اسید",
+        description: "اگر این مکمل‌ها برای شما تجویز شده‌اند، مطابق دستور داکتر یا کارمند صحی مصرف کنید.",
+        category: "مکمل‌ها",
+        icon: "pill",
+    },
+    {
+        id: "pregnancy-calcium",
+        title: "پیگیری مصرف کلسیم",
+        description: "اگر مصرف کلسیم برای شما توصیه شده است، طبق دستور کارمند صحی آن را مصرف کنید.",
+        category: "مکمل‌ها",
+        icon: "pill",
+    },
+    {
+        id: "pregnancy-visit",
+        title: "معاینات دوران بارداری",
+        description: "برای بررسی فشار خون، رشد جنین و آزمایش‌های لازم، نوبت معاینه خود را پیگیری کنید.",
+        category: "معاینات",
+        icon: "doctor",
+    },
+    {
+        id: "pregnancy-vaccine",
+        title: "بررسی واکسین کزاز مادر",
+        description: "کارت واکسین قبلی خود را به مرکز صحی ببرید تا نیاز به واکسین Td بررسی شود.",
+        category: "واکسین",
+        icon: "vaccine",
+    },
+    {
+        id: "pregnancy-food",
+        title: "تغذیه سالم و نوشیدن آب",
+        description: "غذای متنوع و سالم مصرف کنید و در طول روز آب کافی بنوشید.",
+        category: "مراقبت روزانه",
+        icon: "food",
+    },
+    {
+        id: "pregnancy-danger",
+        title: "آگاهی از علایم خطر",
+        description: "خون‌ریزی، سردرد شدید، تاری دید، تشنج، درد شدید شکم یا کاهش محسوس حرکات جنین نیازمند بررسی فوری است.",
+        category: "علایم خطر",
+        icon: "warning",
+    },
+];
+
+const breastfeedingReminders: Reminder[] = [
+    {
+        id: "breastfeeding-demand",
+        title: "شیردهی مطابق نیاز طفل",
+        description: "طفل را مطابق نشانه‌های گرسنگی و نیازش، در روز و شب شیر بدهید.",
+        category: "شیردهی",
+        icon: "milk",
+    },
+    {
+        id: "breastfeeding-position",
+        title: "وضعیت درست شیردهی",
+        description: "هنگام شیر دادن، طفل را نزدیک خود نگه دارید و از گرفتن درست سینه مطمئن شوید.",
+        category: "شیردهی",
+        icon: "milk",
+    },
+    {
+        id: "breastfeeding-food",
+        title: "تغذیه مناسب مادر",
+        description: "غذای متنوع، آب کافی و استراحت مناسب را در برنامه روزانه خود قرار دهید.",
+        category: "مراقبت مادر",
+        icon: "food",
+    },
+    {
+        id: "breastfeeding-growth",
+        title: "پیگیری رشد طفل",
+        description: "وزن و قد طفل را در معاینات منظم ثبت کنید و با کارمند صحی بررسی نمایید.",
+        category: "رشد طفل",
+        icon: "baby",
+    },
+    {
+        id: "breastfeeding-vaccine",
+        title: "بررسی کارت واکسین طفل",
+        description: "کارت واکسین طفل را بررسی کنید و نوبت‌های بعدی را از مرکز صحی بپرسید.",
+        category: "واکسین",
+        icon: "vaccine",
+    },
+    {
+        id: "breastfeeding-six-months",
+        title: "توجه به تغذیه تکمیلی",
+        description: "در شش ماه اول، شیر مادر غذای اصلی طفل است. از شش ماهگی غذای کمکی مناسب را آغاز کنید و شیردهی را ادامه دهید.",
+        category: "تغذیه طفل",
+        icon: "food",
+    },
+];
+
+const postpartumReminders: Reminder[] = [
+    {
+        id: "postpartum-checkup",
+        title: "معاینه پس از ولادت",
+        description: "برای بررسی خون‌ریزی، فشار خون، درد، بهبود زخم و وضعیت عمومی خود به مرکز صحی مراجعه کنید.",
+        category: "معاینات",
+        icon: "doctor",
+    },
+    {
+        id: "postpartum-rest",
+        title: "استراحت و تغذیه مادر",
+        description: "تا حد امکان استراحت کنید، غذای متنوع بخورید و از خانواده کمک بگیرید.",
+        category: "مراقبت مادر",
+        icon: "food",
+    },
+    {
+        id: "postpartum-danger",
+        title: "توجه به علایم خطر پس از ولادت",
+        description: "خون‌ریزی شدید، تب، سردرد شدید، تاری دید، دشواری تنفس یا افکار آسیب‌رساندن به خود نیازمند کمک فوری است.",
+        category: "علایم خطر",
+        icon: "warning",
+    },
+];
+
+const planningReminders: Reminder[] = [
+    {
+        id: "planning-checkup",
+        title: "معاینه پیش از بارداری",
+        description: "برای بررسی وضعیت عمومی صحت و آمادگی برای بارداری با کارمند صحی مشوره کنید.",
+        category: "معاینات",
+        icon: "doctor",
+    },
+    {
+        id: "planning-folic",
+        title: "مشوره درباره فولیک‌اسید",
+        description: "درباره شروع فولیک‌اسید پیش از بارداری و مقدار مناسب آن با کارمند صحی مشوره کنید.",
+        category: "مکمل‌ها",
+        icon: "pill",
+    },
+    {
+        id: "planning-medicine",
+        title: "بررسی دواها و واکسین‌ها",
+        description: "درباره دواهای مصرفی و وضعیت واکسین‌های خود پیش از بارداری مشوره بگیرید.",
+        category: "مراقبت صحی",
+        icon: "vaccine",
+    },
+    {
+        id: "planning-food",
+        title: "تغذیه و سبک زندگی سالم",
+        description: "تغذیه متوازن، خواب کافی و فعالیت بدنی مناسب را در برنامه خود قرار دهید.",
+        category: "مراقبت روزانه",
+        icon: "food",
+    },
+];
+
+function ReminderIcon({ type }: { type: string }) {
+    const common = { size: 20, strokeWidth: 1.8 };
+
+    switch (type) {
+        case "pill":
+            return <Pill {...common} />;
+        case "doctor":
+            return <Stethoscope {...common} />;
+        case "vaccine":
+            return <Syringe {...common} />;
+        case "food":
+            return <Utensils {...common} />;
+        case "milk":
+            return <Milk {...common} />;
+        case "baby":
+            return <Baby {...common} />;
+        case "warning":
+            return <ShieldAlert {...common} />;
+        default:
+            return <Heart {...common} />;
+    }
 }
 
 function ReminderCard({
@@ -201,49 +375,70 @@ function ReminderCard({
     onToggle: () => void;
 }) {
     return (
-        <div
-            className={`rounded-2xl border p-5 transition ${done
-                    ? "border-[#DDE9DF] bg-[#F7FAF7]"
-                    : "border-[#EEE9F1] bg-white"
+        <article
+            className={`group rounded-2xl border p-5 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md ${done
+                    ? "border-[#DCE9DF] bg-[#F8FBF8]"
+                    : "border-[#EEE9F1] bg-white hover:border-[#CFC3DB]"
                 }`}
         >
             <div className="flex items-start gap-4">
-                <button
-                    onClick={onToggle}
-                    type="button"
-                    aria-label="تغییر وضعیت یادآوری"
-                    className={`mt-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border transition ${done
-                            ? "border-[#9EB7A5] bg-[#9EB7A5] text-white"
-                            : "border-gray-300 bg-white text-transparent hover:border-[#62527A]"
+                <div
+                    className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl ${done
+                            ? "bg-[#E6F0E8] text-[#6F9278]"
+                            : "bg-[#F2EEF6] text-[#62527A]"
                         }`}
                 >
-                    <Check size={17} />
-                </button>
+                    <ReminderIcon type={item.icon} />
+                </div>
 
                 <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                        <h3
-                            className={`font-bold ${done
-                                    ? "text-gray-400 line-through"
-                                    : "text-[#302B36]"
-                                }`}
-                        >
-                            {item.title}
-                        </h3>
+                    <div className="mb-2 flex flex-wrap items-center gap-2">
+                        <span className="rounded-full bg-[#F5F1F7] px-2.5 py-1 text-[11px] font-medium text-[#62527A]">
+                            {item.category}
+                        </span>
 
-                        {item.date && (
-                            <span className="rounded-full bg-[#F2EEF6] px-3 py-1 text-xs text-[#62527A]">
-                                {formatDate(item.date)}
+                        {done && (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-[#E6F0E8] px-2.5 py-1 text-[11px] text-[#64836D]">
+                                <CheckCircle2 size={12} />
+                                انجام‌شده
                             </span>
                         )}
                     </div>
 
+                    <h3
+                        className={`font-bold leading-7 ${done
+                                ? "text-gray-400 line-through"
+                                : "text-[#302B36]"
+                            }`}
+                    >
+                        {item.title}
+                    </h3>
+
                     <p className="mt-2 text-sm leading-7 text-gray-500">
                         {item.description}
                     </p>
+
+                    {item.date && (
+                        <p className="mt-3 flex items-center gap-1.5 text-xs text-[#62527A]">
+                            <CalendarDays size={14} />
+                            {formatDate(item.date)}
+                        </p>
+                    )}
                 </div>
+
+                <button
+                    type="button"
+                    onClick={onToggle}
+                    aria-label={done ? "لغو انجام یادآوری" : "علامت‌گذاری به‌عنوان انجام‌شده"}
+                    className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border transition ${done
+                            ? "border-[#9EB7A5] bg-[#9EB7A5] text-white"
+                            : "border-[#E7E0EB] bg-white text-transparent hover:border-[#62527A] hover:text-[#62527A]"
+                        }`}
+                >
+                    <Check size={17} />
+                </button>
             </div>
-        </div>
+        </article>
     );
 }
 
@@ -258,9 +453,10 @@ function SectionHeading({
 }) {
     return (
         <div className="mb-5 flex items-start gap-3">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#F2EEF6] text-[#62527A]">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#F2EEF6] text-[#62527A]">
                 {icon}
             </div>
+
             <div>
                 <h2 className="text-lg font-bold text-[#302B36]">
                     {title}
@@ -278,13 +474,9 @@ export default function RemindersPage() {
     const [loaded, setLoaded] = useState(false);
 
     const [doneItems, setDoneItems] = useState<string[]>([]);
-    const [customReminders, setCustomReminders] = useState<
-        CustomReminder[]
-    >([]);
+    const [customReminders, setCustomReminders] = useState<CustomReminder[]>([]);
 
-    const [notificationPermission, setNotificationPermission] =
-        useState("default");
-
+    const [notificationPermission, setNotificationPermission] = useState("default");
     const [notificationEnabled, setNotificationEnabled] = useState(false);
     const [notificationTime, setNotificationTime] = useState("09:00");
 
@@ -296,46 +488,34 @@ export default function RemindersPage() {
     useEffect(() => {
         try {
             const savedProfile = localStorage.getItem(PROFILE_KEY);
-
             if (savedProfile) {
                 setProfile(JSON.parse(savedProfile) as HealthProfile);
             }
 
             const savedDone = localStorage.getItem(DONE_KEY);
-
             if (savedDone) {
                 const parsed = JSON.parse(savedDone);
 
-                if (
-                    parsed.date === todayKey() &&
-                    Array.isArray(parsed.items)
-                ) {
+                if (parsed.date === todayKey() && Array.isArray(parsed.items)) {
                     setDoneItems(parsed.items);
                 }
             }
 
             const savedCustom = localStorage.getItem(CUSTOM_KEY);
-
             if (savedCustom) {
-                setCustomReminders(JSON.parse(savedCustom));
+                const parsed = JSON.parse(savedCustom);
+                if (Array.isArray(parsed)) setCustomReminders(parsed);
             }
 
             const savedTime = localStorage.getItem(TIME_KEY);
+            if (savedTime) setNotificationTime(savedTime);
 
-            if (savedTime) {
-                setNotificationTime(savedTime);
-            }
-
-            const savedEnabled = localStorage.getItem(NOTIFICATION_KEY);
-
-            if (savedEnabled === "true") {
-                setNotificationEnabled(true);
-            }
+            setNotificationEnabled(
+                localStorage.getItem(NOTIFICATION_KEY) === "true"
+            );
 
             if ("Notification" in window) {
-                setNotificationPermission(
-                    Notification.permission
-                );
+                setNotificationPermission(Notification.permission);
             }
         } catch {
             setMessage("خواندن اطلاعات ذخیره‌شده با مشکل روبه‌رو شد.");
@@ -360,170 +540,6 @@ export default function RemindersPage() {
         [details.babyBirthDate]
     );
 
-    const pregnancyReminders: Reminder[] = [
-        {
-            id: "pregnancy-iron-folic",
-            title: "یادآوری مکمل آهن و فولیک‌اسید",
-            description:
-                "اگر این مکمل برای شما تجویز شده است، طبق مقدار و زمان تعیین‌شده توسط داکتر یا کارمند صحی مصرف کنید.",
-            category: "مکمل‌ها",
-            icon: "pill",
-        },
-        {
-            id: "pregnancy-calcium",
-            title: "یادآوری کلسیم",
-            description:
-                "اگر کارمند صحی مصرف کلسیم را برای شما توصیه کرده است، طبق دستور او مصرف کنید. ضرورت آن برای همه مادران یکسان نیست.",
-            category: "مکمل‌ها",
-            icon: "pill",
-        },
-        {
-            id: "pregnancy-visit",
-            title: "پیگیری معاینات دوران بارداری",
-            description:
-                "برای بررسی فشار خون، وضعیت مادر، رشد جنین و آزمایش‌های مورد نیاز، نوبت معاینه خود را با مرکز صحی تنظیم کنید.",
-            category: "معاینات",
-            icon: "doctor",
-        },
-        {
-            id: "pregnancy-vaccine",
-            title: "بررسی واکسین کزاز مادر",
-            description:
-                "کارت واکسین قبلی خود را به مرکز صحی ببرید تا مشخص شود آیا واکسین Td لازم دارید و نوبت بعدی چه زمانی است.",
-            category: "واکسین",
-            icon: "vaccine",
-        },
-        {
-            id: "pregnancy-food",
-            title: "توجه به تغذیه و آب کافی",
-            description:
-                "غذای متنوع و سالم مصرف کنید و در طول روز به نوشیدن آب کافی توجه داشته باشید.",
-            category: "مراقبت روزانه",
-            icon: "food",
-        },
-        {
-            id: "pregnancy-danger",
-            title: "آگاهی از علایم خطر بارداری",
-            description:
-                "در صورت خون‌ریزی، سردرد شدید، تاری دید، تشنج، درد شدید شکم، دشواری تنفس یا کاهش محسوس حرکات جنین، فوراً کمک صحی بگیرید.",
-            category: "علایم خطر",
-            icon: "warning",
-        },
-    ];
-
-    const breastfeedingReminders: Reminder[] = [
-        {
-            id: "breastfeeding-demand",
-            title: "شیردهی مطابق نیاز طفل",
-            description:
-                "طفل را مطابق نشانه‌های گرسنگی و نیازش، در روز و شب شیر بدهید.",
-            category: "شیردهی",
-            icon: "milk",
-        },
-        {
-            id: "breastfeeding-position",
-            title: "توجه به وضعیت درست شیردهی",
-            description:
-                "هنگام شیر دادن، بدن طفل را نزدیک خود نگه دارید و مطمئن شوید که گرفتن سینه برای طفل راحت است.",
-            category: "شیردهی",
-            icon: "milk",
-        },
-        {
-            id: "breastfeeding-food",
-            title: "تغذیه مناسب مادر",
-            description:
-                "غذای متنوع، آب کافی و استراحت مناسب را در برنامه روزانه خود قرار دهید.",
-            category: "مراقبت مادر",
-            icon: "food",
-        },
-        {
-            id: "breastfeeding-growth",
-            title: "پیگیری رشد طفل",
-            description:
-                "وزن و قد طفل را در معاینات منظم ثبت کنید و روند رشد را با کارمند صحی بررسی نمایید.",
-            category: "رشد طفل",
-            icon: "baby",
-        },
-        {
-            id: "breastfeeding-vaccine",
-            title: "بررسی کارت واکسین طفل",
-            description:
-                "کارت واکسین طفل را بررسی کنید و نوبت‌های بعدی را از مرکز صحی بپرسید.",
-            category: "واکسین",
-            icon: "vaccine",
-        },
-        {
-            id: "breastfeeding-six-months",
-            title: "توجه به تغذیه تکمیلی",
-            description:
-                "در شش ماه اول، شیر مادر غذای اصلی طفل است. از شش ماهگی، غذای کمکی مناسب و ایمن را آغاز کنید و شیردهی را ادامه دهید.",
-            category: "تغذیه طفل",
-            icon: "food",
-        },
-    ];
-
-    const postpartumReminders: Reminder[] = [
-        {
-            id: "postpartum-checkup",
-            title: "معاینه پس از ولادت",
-            description:
-                "برای بررسی خون‌ریزی، فشار خون، درد، بهبود زخم و وضعیت عمومی خود به مرکز صحی مراجعه کنید.",
-            category: "معاینات",
-            icon: "doctor",
-        },
-        {
-            id: "postpartum-rest",
-            title: "استراحت و تغذیه مادر",
-            description:
-                "تا حد امکان استراحت کنید، غذای متنوع بخورید و از خانواده برای مراقبت از طفل کمک بگیرید.",
-            category: "مراقبت مادر",
-            icon: "food",
-        },
-        {
-            id: "postpartum-danger",
-            title: "توجه به علایم خطر پس از ولادت",
-            description:
-                "خون‌ریزی شدید، تب، سردرد شدید، تاری دید، دشواری تنفس، درد شدید یا افکار آسیب‌رساندن به خود نیازمند کمک فوری صحی است.",
-            category: "علایم خطر",
-            icon: "warning",
-        },
-    ];
-
-    const planningReminders: Reminder[] = [
-        {
-            id: "planning-checkup",
-            title: "معاینه پیش از بارداری",
-            description:
-                "برای بررسی وضعیت عمومی صحت، بیماری‌های قبلی و آمادگی برای بارداری با کارمند صحی مشوره کنید.",
-            category: "معاینات",
-            icon: "doctor",
-        },
-        {
-            id: "planning-folic",
-            title: "مشوره درباره فولیک‌اسید",
-            description:
-                "درباره شروع فولیک‌اسید پیش از بارداری و مقدار مناسب آن با کارمند صحی مشوره کنید.",
-            category: "مکمل‌ها",
-            icon: "pill",
-        },
-        {
-            id: "planning-medicine",
-            title: "بررسی دواها و واکسین‌ها",
-            description:
-                "درباره دواهای مصرفی و وضعیت واکسین‌های خود پیش از بارداری مشوره بگیرید.",
-            category: "مراقبت صحی",
-            icon: "vaccine",
-        },
-        {
-            id: "planning-food",
-            title: "تغذیه و سبک زندگی سالم",
-            description:
-                "تغذیه متوازن، خواب کافی و فعالیت بدنی مناسب را در برنامه خود قرار دهید.",
-            category: "مراقبت روزانه",
-            icon: "food",
-        },
-    ];
-
     const allReminders = useMemo(() => {
         const result: Reminder[] = [];
 
@@ -542,8 +558,7 @@ export default function RemindersPage() {
         let description = vaccine.description;
 
         if (date < today) {
-            description +=
-                " تاریخ این مرحله گذشته است؛ کارت واکسین را با کارمند صحی بررسی کنید.";
+            description += " تاریخ این مرحله گذشته است؛ کارت واکسین را با کارمند صحی بررسی کنید.";
         } else if (date === today) {
             description += " امروز زمان بررسی این نوبت است.";
         }
@@ -558,7 +573,7 @@ export default function RemindersPage() {
         };
     });
 
-    const toggleDone = (id: string) => {
+    const toggleDone = useCallback((id: string) => {
         setDoneItems((previous) => {
             const next = previous.includes(id)
                 ? previous.filter((item) => item !== id)
@@ -574,7 +589,7 @@ export default function RemindersPage() {
 
             return next;
         });
-    };
+    }, []);
 
     const enableNotifications = async () => {
         if (!("Notification" in window)) {
@@ -582,73 +597,105 @@ export default function RemindersPage() {
             return;
         }
 
-        const permission = await Notification.requestPermission();
+        try {
+            const permission = await Notification.requestPermission();
+            setNotificationPermission(permission);
 
-        setNotificationPermission(permission);
-
-        if (permission === "granted") {
-            setNotificationEnabled(true);
-            localStorage.setItem(NOTIFICATION_KEY, "true");
-            setMessage("اجازه اعلان فعال شد.");
-        } else {
-            setNotificationEnabled(false);
-            localStorage.setItem(NOTIFICATION_KEY, "false");
-            setMessage("اجازه اعلان داده نشد.");
+            if (permission === "granted") {
+                setNotificationEnabled(true);
+                localStorage.setItem(NOTIFICATION_KEY, "true");
+                setMessage("اعلان‌های مادر فعال شد.");
+            } else {
+                setNotificationEnabled(false);
+                localStorage.setItem(NOTIFICATION_KEY, "false");
+                setMessage("اجازه اعلان داده نشد. تنظیمات مرورگر را بررسی کنید.");
+            }
+        } catch {
+            setMessage("فعال‌سازی اعلان با مشکل روبه‌رو شد.");
         }
     };
 
     const disableNotifications = () => {
         setNotificationEnabled(false);
         localStorage.setItem(NOTIFICATION_KEY, "false");
-        setMessage("یادآوری اعلان مرورگر غیرفعال شد.");
+        setMessage("اعلان‌های روزانه غیرفعال شد.");
     };
 
     const saveNotificationTime = (value: string) => {
         setNotificationTime(value);
         localStorage.setItem(TIME_KEY, value);
-        setMessage("زمان یادآوری ذخیره شد.");
+        setMessage("زمان یادآوری روزانه ذخیره شد.");
     };
 
+    // بررسی اعلان روزانه و یادآوری‌های شخصی
     useEffect(() => {
-        if (!loaded || !notificationEnabled || notificationPermission !== "granted") {
+        if (
+            !loaded ||
+            !notificationEnabled ||
+            notificationPermission !== "granted" ||
+            !("Notification" in window)
+        ) {
             return;
         }
 
-        const checkNotification = () => {
+        const checkNotifications = () => {
             const now = new Date();
+            const currentDate = todayKey();
             const currentTime = `${String(now.getHours()).padStart(2, "0")}:${String(
                 now.getMinutes()
             ).padStart(2, "0")}`;
 
-            if (currentTime !== notificationTime) return;
+            // اعلان روزانه
+            if (currentTime === notificationTime) {
+                const lastSent = localStorage.getItem(DAILY_SENT_KEY);
 
-            const lastSent = localStorage.getItem(
-                "madar-notification-last-date"
-            );
+                if (
+                    lastSent !== currentDate &&
+                    (allReminders.length > 0 || customReminders.length > 0)
+                ) {
+                    new Notification("یادآوری روزانه مادر", {
+                        body: "زمان بررسی یادآوری‌های صحی و مراقبت‌های امروز شما رسیده است.",
+                        icon: "/icon.svg",
+                    });
 
-            if (lastSent === todayKey()) return;
-
-            if (allReminders.length === 0 && customReminders.length === 0) {
-                return;
+                    localStorage.setItem(DAILY_SENT_KEY, currentDate);
+                }
             }
 
-            new Notification("یادآوری روزانه مادر", {
-                body: "زمان بررسی یادآوری‌های صحی و مراقبت‌های امروز شما رسیده است.",
-                icon: "/icon.svg",
+            // اعلان جداگانه یادآوری‌های شخصی
+            const sentRaw = localStorage.getItem(SENT_KEY);
+            let sent: string[] = [];
+
+            try {
+                sent = sentRaw ? JSON.parse(sentRaw) : [];
+                if (!Array.isArray(sent)) sent = [];
+            } catch {
+                sent = [];
+            }
+
+            customReminders.forEach((reminder) => {
+                const reminderKey = `${reminder.id}-${reminder.date}-${reminder.time}`;
+
+                if (
+                    reminder.date === currentDate &&
+                    reminder.time === currentTime &&
+                    !sent.includes(reminderKey)
+                ) {
+                    new Notification("یادآوری شخصی مادر", {
+                        body: reminder.title,
+                        icon: "/icon.svg",
+                    });
+
+                    sent.push(reminderKey);
+                }
             });
 
-            localStorage.setItem(
-                "madar-notification-last-date",
-                todayKey()
-            );
+            localStorage.setItem(SENT_KEY, JSON.stringify(sent));
         };
 
-        checkNotification();
+        checkNotifications();
 
-        const interval = window.setInterval(
-            checkNotification,
-            20000
-        );
+        const interval = window.setInterval(checkNotifications, 15000);
 
         return () => window.clearInterval(interval);
     }, [
@@ -657,12 +704,17 @@ export default function RemindersPage() {
         notificationPermission,
         notificationTime,
         allReminders.length,
-        customReminders.length,
+        customReminders,
     ]);
 
     const addCustomReminder = () => {
         if (!newTitle.trim() || !newDate) {
-            setMessage("عنوان و تاریخ یادآوری را وارد کنید.");
+            setMessage("لطفاً عنوان و تاریخ یادآوری را وارد کنید.");
+            return;
+        }
+
+        if (newDate < todayKey()) {
+            setMessage("تاریخ یادآوری نمی‌تواند از امروز گذشته باشد.");
             return;
         }
 
@@ -681,16 +733,15 @@ export default function RemindersPage() {
         setNewTitle("");
         setNewDate("");
         setNewTime("09:00");
-        setMessage("یادآوری جدید اضافه شد.");
+        setMessage("یادآوری جدید با موفقیت اضافه شد.");
     };
 
     const removeCustomReminder = (id: string) => {
-        const updated = customReminders.filter(
-            (item) => item.id !== id
-        );
+        const updated = customReminders.filter((item) => item.id !== id);
 
         setCustomReminders(updated);
         localStorage.setItem(CUSTOM_KEY, JSON.stringify(updated));
+        setMessage("یادآوری حذف شد.");
     };
 
     const completedCount = allReminders.filter((item) =>
@@ -702,115 +753,196 @@ export default function RemindersPage() {
             ? Math.round((completedCount / allReminders.length) * 100)
             : 0;
 
+    const todayCustomReminders = customReminders.filter(
+        (item) => item.date === todayKey()
+    );
+
+    const upcomingReminders = customReminders
+        .filter((item) => item.date >= todayKey())
+        .sort((a, b) =>
+            `${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`)
+        );
+
     if (!loaded) {
         return (
-            <div className="flex min-h-[50vh] items-center justify-center text-[#62527A]">
-                در حال بارگذاری یادآوری‌ها...
+            <div className="flex min-h-[50vh] items-center justify-center">
+                <div className="flex items-center gap-3 text-[#62527A]">
+                    <span className="h-5 w-5 animate-spin rounded-full border-2 border-[#AFA0C8] border-t-[#62527A]" />
+                    در حال بارگذاری یادآوری‌ها...
+                </div>
             </div>
         );
     }
 
     return (
-        <div dir="rtl" className="mx-auto max-w-7xl space-y-8">
-            <div className="rounded-3xl bg-[#62527A] p-6 text-white sm:p-8">
-                <div className="flex flex-col justify-between gap-5 sm:flex-row sm:items-center">
-                    <div>
-                        <div className="mb-3 flex items-center gap-2 text-sm text-white/80">
-                            <BellRing size={18} />
-                            مرکز یادآوری‌های مادر
+        <div dir="rtl" className="mx-auto max-w-7xl space-y-7 pb-10">
+
+            {/* Header */}
+            <section className="relative overflow-hidden rounded-[30px] bg-[#62527A] p-6 text-white shadow-sm sm:p-9">
+                <div className="pointer-events-none absolute -left-12 -top-16 h-56 w-56 rounded-full bg-white/5" />
+                <div className="pointer-events-none absolute -bottom-24 right-1/3 h-64 w-64 rounded-full bg-white/5" />
+
+                <div className="relative flex flex-col justify-between gap-7 sm:flex-row sm:items-center">
+                    <div className="max-w-2xl">
+                        <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-xs text-white/90">
+                            <Sparkles size={14} />
+                            مرکز مراقبت و پیگیری مادر
                         </div>
 
-                        <h1 className="text-2xl font-bold sm:text-3xl">
+                        <h1 className="text-2xl font-bold leading-relaxed sm:text-3xl">
                             مراقبت امروز شما
                         </h1>
 
-                        <p className="mt-3 max-w-2xl text-sm leading-8 text-white/80">
-                            یادآوری‌های صحی و مراقبتی مطابق وضعیت ثبت‌شده شما،
-                            برای کمک به پیگیری بهتر سلامت مادر و طفل.
+                        <p className="mt-3 text-sm leading-8 text-white/80">
+                            کارهای صحی و مراقبتی خود را منظم پیگیری کنید.
+                            یادآوری‌های این صفحه مطابق وضعیت ثبت‌شده شما نمایش داده می‌شوند.
                         </p>
+
+                        <div className="mt-5 flex flex-wrap items-center gap-3 text-xs text-white/80">
+                            <span className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-2">
+                                <CalendarDays size={14} />
+                                {new Date().toLocaleDateString("fa-AF", {
+                                    weekday: "long",
+                                    day: "numeric",
+                                    month: "long",
+                                })}
+                            </span>
+
+                            <span className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-2">
+                                <Bell size={14} />
+                                یادآوری‌های شخصی و صحی
+                            </span>
+                        </div>
                     </div>
 
-                    <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-white/15">
-                        <Bell size={32} />
+                    <div className="flex h-24 w-24 shrink-0 items-center justify-center self-start rounded-[28px] border border-white/15 bg-white/10 sm:h-28 sm:w-28 sm:self-center">
+                        <BellRing size={45} strokeWidth={1.4} />
                     </div>
                 </div>
-            </div>
+            </section>
 
-            {statuses.length === 0 ? (
-                <div className="rounded-3xl border border-[#EEE9F1] bg-white p-7 text-center">
-                    <Heart className="mx-auto mb-4 text-[#62527A]" size={35} />
+            {/* Profile missing */}
+            {statuses.length === 0 && (
+                <section className="rounded-3xl border border-[#EEE9F1] bg-white p-7 text-center shadow-sm">
+                    <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-[#F2EEF6] text-[#62527A]">
+                        <Heart size={30} />
+                    </div>
+
                     <h2 className="text-lg font-bold text-[#302B36]">
-                        هنوز وضعیت صحی شما ثبت نشده است
+                        وضعیت صحی شما هنوز ثبت نشده است
                     </h2>
-                    <p className="mt-2 text-sm leading-7 text-gray-500">
-                        برای نمایش یادآوری‌های مناسب، ابتدا وضعیت صحی خود را
-                        ثبت کنید.
+
+                    <p className="mx-auto mt-2 max-w-lg text-sm leading-7 text-gray-500">
+                        برای نمایش یادآوری‌های مناسب، ابتدا وضعیت صحی خود را در پروفایل مادر ثبت کنید.
                     </p>
+
                     <a
                         href="/dashboard/pregnancy"
-                        className="mt-5 inline-flex rounded-xl bg-[#62527A] px-6 py-3 text-sm font-semibold text-white"
+                        className="mt-5 inline-flex items-center justify-center rounded-xl bg-[#62527A] px-6 py-3 text-sm font-semibold text-white transition hover:bg-[#514263]"
                     >
                         ثبت وضعیت صحی
                     </a>
-                </div>
-            ) : (
+                </section>
+            )}
+
+            {/* Statistics */}
+            {statuses.length > 0 && (
                 <>
-                    <div className="grid gap-4 sm:grid-cols-3">
-                        <div className="rounded-2xl border border-[#EEE9F1] bg-white p-5">
-                            <p className="text-sm text-gray-500">
-                                یادآوری‌های امروز
-                            </p>
-                            <p className="mt-2 text-3xl font-bold text-[#302B36]">
+                    <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                        <div className="rounded-2xl border border-[#EEE9F1] bg-white p-5 shadow-sm">
+                            <div className="flex items-center justify-between">
+                                <span className="text-sm text-gray-500">یادآوری‌های صحی</span>
+                                <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#F2EEF6] text-[#62527A]">
+                                    <Bell size={19} />
+                                </span>
+                            </div>
+                            <p className="mt-4 text-3xl font-bold text-[#302B36]">
                                 {allReminders.length}
                             </p>
+                            <p className="mt-1 text-xs text-gray-400">بر اساس وضعیت شما</p>
                         </div>
 
-                        <div className="rounded-2xl border border-[#EEE9F1] bg-white p-5">
-                            <p className="text-sm text-gray-500">
-                                انجام‌شده
-                            </p>
-                            <p className="mt-2 text-3xl font-bold text-[#9EB7A5]">
+                        <div className="rounded-2xl border border-[#EEE9F1] bg-white p-5 shadow-sm">
+                            <div className="flex items-center justify-between">
+                                <span className="text-sm text-gray-500">انجام‌شده</span>
+                                <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#EAF2EB] text-[#78977F]">
+                                    <CheckCircle2 size={19} />
+                                </span>
+                            </div>
+                            <p className="mt-4 text-3xl font-bold text-[#78977F]">
                                 {completedCount}
                             </p>
+                            <p className="mt-1 text-xs text-gray-400">کارهای تکمیل‌شده امروز</p>
                         </div>
 
-                        <div className="rounded-2xl border border-[#EEE9F1] bg-white p-5">
-                            <p className="text-sm text-gray-500">
-                                پیشرفت مراقبت امروز
+                        <div className="rounded-2xl border border-[#EEE9F1] bg-white p-5 shadow-sm">
+                            <div className="flex items-center justify-between">
+                                <span className="text-sm text-gray-500">یادآوری شخصی امروز</span>
+                                <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#F8F1E9] text-[#A17A4B]">
+                                    <CalendarCheck size={19} />
+                                </span>
+                            </div>
+                            <p className="mt-4 text-3xl font-bold text-[#302B36]">
+                                {todayCustomReminders.length}
                             </p>
-                            <p className="mt-2 text-3xl font-bold text-[#62527A]">
+                            <p className="mt-1 text-xs text-gray-400">یادآوری‌های تنظیم‌شده</p>
+                        </div>
+
+                        <div className="rounded-2xl border border-[#EEE9F1] bg-white p-5 shadow-sm">
+                            <div className="flex items-center justify-between">
+                                <span className="text-sm text-gray-500">پیشرفت امروز</span>
+                                <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#F2EEF6] text-[#62527A]">
+                                    <HeartPulse size={19} />
+                                </span>
+                            </div>
+                            <p className="mt-4 text-3xl font-bold text-[#62527A]">
                                 {progress}%
                             </p>
+                            <p className="mt-1 text-xs text-gray-400">میزان تکمیل مراقبت‌ها</p>
                         </div>
-                    </div>
+                    </section>
 
-                    <div className="rounded-2xl border border-[#EEE9F1] bg-white p-5 sm:p-6">
-                        <div className="mb-3 flex items-center justify-between">
-                            <h2 className="font-bold text-[#302B36]">
-                                پیشرفت کارهای امروز
-                            </h2>
-                            <span className="text-sm text-[#62527A]">
+                    {/* Progress */}
+                    <section className="rounded-3xl border border-[#EEE9F1] bg-white p-5 shadow-sm sm:p-6">
+                        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+                            <div>
+                                <h2 className="font-bold text-[#302B36]">
+                                    پیشرفت مراقبت‌های امروز
+                                </h2>
+                                <p className="mt-1 text-xs text-gray-400">
+                                    هر کار را پس از انجام‌شدن علامت بزنید.
+                                </p>
+                            </div>
+
+                            <span className="rounded-full bg-[#F2EEF6] px-3 py-1.5 text-sm font-semibold text-[#62527A]">
                                 {completedCount} از {allReminders.length}
                             </span>
                         </div>
 
                         <div className="h-3 overflow-hidden rounded-full bg-[#F0ECF3]">
                             <div
-                                className="h-full rounded-full bg-[#9EB7A5] transition-all"
+                                className="h-full rounded-full bg-[#9EB7A5] transition-all duration-500"
                                 style={{ width: `${progress}%` }}
                             />
                         </div>
-                    </div>
 
+                        <p className="mt-3 text-xs text-gray-400">
+                            {progress === 100
+                                ? "آفرین! تمام یادآوری‌های صحی امروز را تکمیل کردید."
+                                : "با تکمیل یادآوری‌ها، پیشرفت روزانه شما بیشتر می‌شود."}
+                        </p>
+                    </section>
+
+                    {/* Pregnancy */}
                     {isPregnant && (
                         <section className="space-y-5">
                             <SectionHeading
-                                icon={<HeartPulseIcon />}
-                                title="یادآوری‌های دوران بارداری"
+                                icon={<HeartPulse size={22} />}
+                                title="مراقبت‌های دوران بارداری"
                                 description={
                                     pregnancyWeek !== null
-                                        ? `سن تقریبی بارداری شما ${pregnancyWeek} هفته است. این یادآوری‌ها برای پیگیری مراقبت‌های این دوران نمایش داده می‌شوند.`
-                                        : "یادآوری‌های عمومی مراقبت از مادر در دوران بارداری."
+                                        ? `سن تقریبی بارداری شما ${pregnancyWeek} هفته است. یادآوری‌های زیر برای پیگیری مراقبت‌های این دوران نمایش داده می‌شوند.`
+                                        : "یادآوری‌های مهم برای مراقبت از مادر در دوران بارداری."
                                 }
                             />
 
@@ -826,22 +958,17 @@ export default function RemindersPage() {
                             </div>
 
                             <div className="rounded-2xl border border-amber-200 bg-amber-50 p-5">
-                                <div className="flex gap-3">
-                                    <ShieldAlert
-                                        className="shrink-0 text-amber-700"
-                                        size={23}
-                                    />
+                                <div className="flex items-start gap-3">
+                                    <ShieldAlert className="mt-1 shrink-0 text-amber-700" size={23} />
                                     <div>
                                         <h3 className="font-bold text-amber-900">
                                             علایم خطر در دوران بارداری
                                         </h3>
                                         <p className="mt-2 text-sm leading-7 text-amber-900">
-                                            خون‌ریزی، سردرد شدید، تاری دید،
-                                            تشنج، درد شدید شکم، تب، دشواری
-                                            تنفس یا کاهش محسوس حرکات جنین را
-                                            جدی بگیرید. در صورت مشاهده این
-                                            علایم، فوراً به مرکز صحی مراجعه
-                                            کنید و منتظر اعلان برنامه نمانید.
+                                            خون‌ریزی، سردرد شدید، تاری دید، تشنج، درد شدید شکم، تب،
+                                            دشواری تنفس یا کاهش محسوس حرکات جنین را جدی بگیرید.
+                                            در صورت مشاهده این علایم، فوراً به مرکز صحی مراجعه کنید.
+                                            منتظر اعلان برنامه نمانید.
                                         </p>
                                     </div>
                                 </div>
@@ -849,14 +976,15 @@ export default function RemindersPage() {
                         </section>
                     )}
 
+                    {/* Breastfeeding */}
                     {isBreastfeeding && (
                         <section className="space-y-5">
                             <SectionHeading
                                 icon={<Milk size={22} />}
-                                title="یادآوری‌های دوران شیردهی"
+                                title="مراقبت‌های دوران شیردهی"
                                 description={
                                     infantAge !== null && infantAge >= 0
-                                        ? `سن طفل شما تقریباً ${infantAge} روز است. راهنمایی‌های زیر برای مراقبت از مادر و طفل نمایش داده می‌شوند.`
+                                        ? `سن طفل شما تقریباً ${infantAge} روز است. یادآوری‌های زیر برای مراقبت از مادر و طفل نمایش داده می‌شوند.`
                                         : "راهنمای مراقبت از مادر شیرده و طفل."
                                 }
                             />
@@ -873,24 +1001,29 @@ export default function RemindersPage() {
                             </div>
 
                             <div className="rounded-2xl border border-[#E5DDEC] bg-[#F7F3FA] p-5">
-                                <h3 className="font-bold text-[#62527A]">
-                                    نکته مهم درباره تغذیه طفل
-                                </h3>
-                                <p className="mt-2 text-sm leading-7 text-[#62527A]">
-                                    WHO توصیه می‌کند طفل در شش ماه اول زندگی
-                                    به‌صورت انحصاری با شیر مادر تغذیه شود؛ از
-                                    شش ماهگی غذای کمکی مناسب آغاز گردد و
-                                    شیردهی تا دو سال یا بیشتر ادامه یابد.
-                                </p>
+                                <div className="flex items-start gap-3">
+                                    <Baby className="mt-1 shrink-0 text-[#62527A]" size={22} />
+                                    <div>
+                                        <h3 className="font-bold text-[#62527A]">
+                                            نکته مهم درباره تغذیه طفل
+                                        </h3>
+                                        <p className="mt-2 text-sm leading-7 text-[#62527A]">
+                                            در شش ماه اول زندگی، شیر مادر غذای اصلی طفل است.
+                                            از شش ماهگی غذای کمکی مناسب و ایمن را آغاز کنید و
+                                            شیردهی را تا دو سال یا بیشتر ادامه دهید.
+                                        </p>
+                                    </div>
+                                </div>
                             </div>
                         </section>
                     )}
 
+                    {/* Postpartum */}
                     {isPostpartum && (
                         <section className="space-y-5">
                             <SectionHeading
                                 icon={<Heart size={22} />}
-                                title="یادآوری‌های پس از ولادت"
+                                title="مراقبت‌های پس از ولادت"
                                 description="برای بهبود مادر و مراقبت از سلامت او پس از ولادت."
                             />
 
@@ -907,12 +1040,13 @@ export default function RemindersPage() {
                         </section>
                     )}
 
+                    {/* Planning */}
                     {isPlanning && (
                         <section className="space-y-5">
                             <SectionHeading
                                 icon={<Stethoscope size={22} />}
-                                title="یادآوری‌های پیش از بارداری"
-                                description="آمادگی صحی و مراقبت‌های لازم پیش از بارداری."
+                                title="آمادگی پیش از بارداری"
+                                description="مراقبت‌ها و آمادگی‌های صحی پیش از بارداری."
                             />
 
                             <div className="grid gap-4 md:grid-cols-2">
@@ -928,12 +1062,13 @@ export default function RemindersPage() {
                         </section>
                     )}
 
+                    {/* Vaccines */}
                     {isBreastfeeding && vaccineReminders.length > 0 && (
                         <section className="space-y-5">
                             <SectionHeading
                                 icon={<Syringe size={22} />}
                                 title="برنامه بررسی واکسین‌های طفل"
-                                description="نوبت‌های زیر بر اساس تاریخ تولد ثبت‌شده محاسبه شده‌اند. کارت واکسین را با مرکز صحی بررسی کنید."
+                                description="این تاریخ‌ها بر اساس تاریخ تولد ثبت‌شده محاسبه شده‌اند. کارت واکسین را با مرکز صحی بررسی کنید."
                             />
 
                             <div className="grid gap-4 md:grid-cols-2">
@@ -947,161 +1082,232 @@ export default function RemindersPage() {
                                 ))}
                             </div>
 
-                            <p className="text-xs leading-6 text-gray-500">
-                                این فهرست برای یادآوری بررسی کارت واکسین است،
-                                نه تأیید دریافت واکسین. زمان و نوع واکسین را
-                                مطابق کارت طفل و برنامه جاری مرکز صحی تأیید کنید.
+                            <p className="text-xs leading-6 text-gray-400">
+                                این فهرست برای یادآوری بررسی کارت واکسین است، نه تأیید دریافت واکسین.
+                                زمان و نوع واکسین را مطابق کارت طفل و برنامه جاری مرکز صحی تأیید کنید.
                             </p>
                         </section>
                     )}
                 </>
             )}
 
-            <section className="rounded-3xl border border-[#EEE9F1] bg-white p-5 sm:p-7">
-                <SectionHeading
-                    icon={<BellRing size={22} />}
-                    title="تنظیم اعلان‌های روزانه"
-                    description="برای دریافت اعلان مرورگر، اجازه ارسال نوتیفیکیشن را فعال کنید."
-                />
+            {/* Notification settings */}
+            <section className="overflow-hidden rounded-3xl border border-[#EEE9F1] bg-white shadow-sm">
+                <div className="border-b border-[#F0ECF3] p-5 sm:p-7">
+                    <SectionHeading
+                        icon={<BellRing size={22} />}
+                        title="تنظیم اعلان‌ها"
+                        description="ساعت اعلان روزانه را تعیین کنید و اجازه ارسال اعلان مرورگر را فعال سازید."
+                    />
 
-                <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
-                    <div className="max-w-md">
-                        <label className="mb-2 block text-sm font-semibold text-[#302B36]">
-                            ساعت یادآوری روزانه
-                        </label>
-                        <input
-                            type="time"
-                            value={notificationTime}
-                            onChange={(e) =>
-                                saveNotificationTime(e.target.value)
-                            }
-                            className="w-full rounded-xl border border-[#E7E0EB] bg-[#FBF9F6] px-4 py-3 outline-none focus:border-[#62527A]"
-                        />
-                        <p className="mt-2 text-xs leading-6 text-gray-400">
-                            در این نسخه، اعلان روزانه در ساعت انتخاب‌شده
-                            بررسی می‌شود.
-                        </p>
+                    <div className="grid gap-5 md:grid-cols-2">
+                        <div className="rounded-2xl bg-[#FBF9F6] p-5">
+                            <label className="mb-3 flex items-center gap-2 text-sm font-semibold text-[#302B36]">
+                                <Clock size={17} className="text-[#62527A]" />
+                                ساعت یادآوری روزانه
+                            </label>
+
+                            <input
+                                type="time"
+                                value={notificationTime}
+                                onChange={(e) => saveNotificationTime(e.target.value)}
+                                className="w-full rounded-xl border border-[#E7E0EB] bg-white px-4 py-3 text-[#302B36] outline-none transition focus:border-[#62527A] focus:ring-2 focus:ring-[#62527A]/10"
+                            />
+
+                            <p className="mt-3 text-xs leading-6 text-gray-400">
+                                در این ساعت یک اعلان روزانه برای بررسی مراقبت‌های شما نمایش داده می‌شود.
+                            </p>
+                        </div>
+
+                        <div className="flex flex-col justify-between rounded-2xl bg-[#F7F3FA] p-5">
+                            <div>
+                                <div className="flex items-center gap-2">
+                                    <span className={`flex h-9 w-9 items-center justify-center rounded-xl ${notificationEnabled
+                                            ? "bg-[#E5F0E7] text-[#6E9277]"
+                                            : "bg-white text-[#62527A]"
+                                        }`}>
+                                        {notificationEnabled ? <BellRing size={18} /> : <BellOff size={18} />}
+                                    </span>
+
+                                    <div>
+                                        <h3 className="font-bold text-[#302B36]">
+                                            وضعیت اعلان
+                                        </h3>
+                                        <p className="mt-0.5 text-xs text-gray-500">
+                                            {notificationEnabled ? "اعلان‌ها فعال هستند" : "اعلان‌ها غیرفعال هستند"}
+                                        </p>
+                                    </div>
+                                </div>
+
+                                <p className="mt-4 text-xs leading-6 text-[#62527A]">
+                                    {notificationPermission === "granted"
+                                        ? "مرورگر اجازه ارسال اعلان را داده است."
+                                        : notificationPermission === "denied"
+                                            ? "اعلان‌ها در تنظیمات مرورگر مسدود شده‌اند."
+                                            : "برای دریافت اعلان، اجازه مرورگر را فعال کنید."}
+                                </p>
+                            </div>
+
+                            {notificationEnabled ? (
+                                <button
+                                    type="button"
+                                    onClick={disableNotifications}
+                                    className="mt-5 inline-flex items-center justify-center gap-2 rounded-xl border border-[#D8CDE1] bg-white px-5 py-3 text-sm font-semibold text-[#62527A] transition hover:bg-[#F2EEF6]"
+                                >
+                                    <BellOff size={17} />
+                                    غیرفعال‌کردن اعلان
+                                </button>
+                            ) : (
+                                <button
+                                    type="button"
+                                    onClick={enableNotifications}
+                                    className="mt-5 inline-flex items-center justify-center gap-2 rounded-xl bg-[#62527A] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#514263]"
+                                >
+                                    <Bell size={17} />
+                                    فعال‌سازی اعلان
+                                </button>
+                            )}
+                        </div>
                     </div>
-
-                    {notificationEnabled ? (
-                        <button
-                            onClick={disableNotifications}
-                            className="rounded-xl border border-[#E7E0EB] px-6 py-3 font-semibold text-[#62527A] hover:bg-[#F7F3FA]"
-                        >
-                            غیرفعال‌کردن اعلان
-                        </button>
-                    ) : (
-                        <button
-                            onClick={enableNotifications}
-                            className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#62527A] px-6 py-3 font-semibold text-white hover:bg-[#514263]"
-                        >
-                            <Bell size={18} />
-                            فعال‌سازی نوتیفیکیشن
-                        </button>
-                    )}
                 </div>
 
-                <div className="mt-5 rounded-xl bg-[#F7F3FA] p-4 text-sm leading-7 text-[#62527A]">
-                    وضعیت اعلان:{" "}
-                    {notificationPermission === "granted"
-                        ? "اجازه مرورگر داده شده است."
-                        : notificationPermission === "denied"
-                            ? "اعلان‌ها در تنظیمات مرورگر مسدود شده‌اند."
-                            : "هنوز اجازه اعلان داده نشده است."}
+                <div className="flex items-start gap-3 bg-[#FBF9F6] p-5 sm:px-7">
+                    <Info className="mt-0.5 shrink-0 text-[#62527A]" size={19} />
+                    <p className="text-xs leading-7 text-gray-500">
+                        اعلان‌ها در این نسخه تا زمانی بررسی می‌شوند که صفحه مادر باز باشد
+                        و مرورگر اجازه اعلان داده باشد. برای دریافت اعلان در زمان بسته‌بودن
+                        سایت، باید در مرحله بعد سیستم Push Notification و Service Worker
+                        تنظیم شود.
+                    </p>
                 </div>
-
-                <p className="mt-3 text-xs leading-6 text-gray-400">
-                    توجه: این نسخه تا زمانی اعلان را بررسی می‌کند که صفحه
-                    باز باشد و مرورگر اجازه اعلان داده باشد. برای اعلان
-                    واقعی حتی وقتی سایت بسته است، در مرحله بعد باید Push
-                    Notification و Service Worker را با سرور وصل کنیم.
-                </p>
             </section>
 
-            <section className="rounded-3xl border border-[#EEE9F1] bg-white p-5 sm:p-7">
+            {/* Custom reminder form */}
+            <section className="rounded-3xl border border-[#EEE9F1] bg-white p-5 shadow-sm sm:p-7">
                 <SectionHeading
                     icon={<CalendarDays size={22} />}
-                    title="افزودن یادآوری شخصی"
+                    title="یادآوری شخصی جدید"
                     description="برای نوبت داکتر، آزمایش، واکسین یا کارهای مراقبتی خود یادآوری بسازید."
                 />
 
-                <div className="grid gap-4 sm:grid-cols-3">
-                    <label className="sm:col-span-3">
+                <div className="grid gap-4 md:grid-cols-2">
+                    <label className="md:col-span-2">
                         <span className="mb-2 block text-sm font-semibold text-[#302B36]">
                             عنوان یادآوری
                         </span>
                         <input
                             value={newTitle}
                             onChange={(e) => setNewTitle(e.target.value)}
-                            placeholder="مثلاً مراجعه به داکتر"
-                            className="w-full rounded-xl border border-[#E7E0EB] bg-[#FBF9F6] px-4 py-3 outline-none focus:border-[#62527A]"
+                            placeholder="مثلاً مراجعه به داکتر یا انجام آزمایش"
+                            className="w-full rounded-xl border border-[#E7E0EB] bg-[#FBF9F6] px-4 py-3 text-sm outline-none transition focus:border-[#62527A] focus:ring-2 focus:ring-[#62527A]/10"
                         />
                     </label>
 
                     <label>
                         <span className="mb-2 block text-sm font-semibold text-[#302B36]">
-                            تاریخ
+                            تاریخ یادآوری
                         </span>
                         <input
                             type="date"
                             value={newDate}
                             min={todayKey()}
                             onChange={(e) => setNewDate(e.target.value)}
-                            className="w-full rounded-xl border border-[#E7E0EB] bg-[#FBF9F6] px-4 py-3 outline-none focus:border-[#62527A]"
+                            className="w-full rounded-xl border border-[#E7E0EB] bg-[#FBF9F6] px-4 py-3 text-sm outline-none transition focus:border-[#62527A]"
                         />
                     </label>
 
                     <label>
                         <span className="mb-2 block text-sm font-semibold text-[#302B36]">
-                            ساعت
+                            ساعت یادآوری
                         </span>
                         <input
                             type="time"
                             value={newTime}
                             onChange={(e) => setNewTime(e.target.value)}
-                            className="w-full rounded-xl border border-[#E7E0EB] bg-[#FBF9F6] px-4 py-3 outline-none focus:border-[#62527A]"
+                            className="w-full rounded-xl border border-[#E7E0EB] bg-[#FBF9F6] px-4 py-3 text-sm outline-none transition focus:border-[#62527A]"
                         />
                     </label>
 
-                    <div className="flex items-end">
+                    <div className="md:col-span-2">
                         <button
+                            type="button"
                             onClick={addCustomReminder}
-                            className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#62527A] px-5 py-3 font-semibold text-white hover:bg-[#514263]"
+                            className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#62527A] px-5 py-3.5 text-sm font-semibold text-white transition hover:bg-[#514263] sm:w-auto"
                         >
                             <Plus size={18} />
                             افزودن یادآوری
                         </button>
                     </div>
                 </div>
+            </section>
 
-                {customReminders.length > 0 && (
-                    <div className="mt-7 space-y-3">
-                        <h3 className="font-bold text-[#302B36]">
+            {/* Custom reminders list */}
+            <section className="rounded-3xl border border-[#EEE9F1] bg-white p-5 shadow-sm sm:p-7">
+                <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                        <h2 className="font-bold text-[#302B36]">
                             یادآوری‌های شخصی شما
-                        </h3>
+                        </h2>
+                        <p className="mt-1 text-xs text-gray-400">
+                            تاریخ و ساعت یادآوری‌هایی که خودتان ثبت کرده‌اید.
+                        </p>
+                    </div>
 
-                        {customReminders.map((item) => (
+                    <span className="rounded-full bg-[#F2EEF6] px-3 py-1.5 text-xs font-semibold text-[#62527A]">
+                        {upcomingReminders.length} یادآوری
+                    </span>
+                </div>
+
+                {upcomingReminders.length === 0 ? (
+                    <div className="rounded-2xl border border-dashed border-[#DDD4E5] bg-[#FBF9F6] px-5 py-9 text-center">
+                        <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-[#F2EEF6] text-[#62527A]">
+                            <CalendarCheck size={23} />
+                        </div>
+                        <p className="font-semibold text-[#302B36]">
+                            هنوز یادآوری شخصی ندارید
+                        </p>
+                        <p className="mt-2 text-xs leading-6 text-gray-400">
+                            از فورم بالا برای افزودن نخستین یادآوری خود استفاده کنید.
+                        </p>
+                    </div>
+                ) : (
+                    <div className="space-y-3">
+                        {upcomingReminders.map((item) => (
                             <div
                                 key={item.id}
-                                className="flex flex-col justify-between gap-3 rounded-xl bg-[#FBF9F6] p-4 sm:flex-row sm:items-center"
+                                className="flex flex-col justify-between gap-4 rounded-2xl border border-[#EEE9F1] bg-[#FBF9F6] p-4 transition hover:border-[#D5C9DF] sm:flex-row sm:items-center"
                             >
-                                <div>
-                                    <p className="font-semibold text-[#302B36]">
-                                        {item.title}
-                                    </p>
-                                    <p className="mt-1 text-sm text-gray-500">
-                                        {formatDate(item.date)} - {item.time}
-                                    </p>
+                                <div className="flex min-w-0 items-start gap-3">
+                                    <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white text-[#62527A]">
+                                        <CalendarDays size={20} />
+                                    </div>
+
+                                    <div className="min-w-0">
+                                        <p className="font-semibold text-[#302B36]">
+                                            {item.title}
+                                        </p>
+
+                                        <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-gray-500">
+                                            <span className="flex items-center gap-1.5">
+                                                <CalendarDays size={13} />
+                                                {formatDate(item.date)}
+                                            </span>
+                                            <span className="flex items-center gap-1.5">
+                                                <Clock size={13} />
+                                                {item.time}
+                                            </span>
+                                        </div>
+                                    </div>
                                 </div>
 
                                 <button
-                                    onClick={() =>
-                                        removeCustomReminder(item.id)
-                                    }
+                                    type="button"
+                                    onClick={() => removeCustomReminder(item.id)}
                                     aria-label="حذف یادآوری"
-                                    className="self-start rounded-lg p-2 text-red-500 hover:bg-red-50 sm:self-auto"
+                                    className="flex items-center justify-center gap-2 self-end rounded-xl border border-red-100 bg-white px-3 py-2 text-xs font-medium text-red-500 transition hover:bg-red-50 sm:self-center"
                                 >
-                                    <Trash2 size={18} />
+                                    <Trash2 size={15} />
+                                    حذف
                                 </button>
                             </div>
                         ))}
@@ -1109,27 +1315,36 @@ export default function RemindersPage() {
                 )}
             </section>
 
+            {/* Message */}
             {message && (
-                <div className="rounded-xl border border-[#E5DDEC] bg-[#F7F3FA] p-4 text-sm text-[#62527A]">
-                    {message}
+                <div className="flex items-start justify-between gap-3 rounded-2xl border border-[#E5DDEC] bg-[#F7F3FA] p-4 text-sm text-[#62527A]">
+                    <div className="flex items-start gap-2">
+                        <Info className="mt-0.5 shrink-0" size={17} />
+                        <p className="leading-6">{message}</p>
+                    </div>
+
+                    <button
+                        type="button"
+                        onClick={() => setMessage("")}
+                        aria-label="بستن پیام"
+                        className="shrink-0 rounded-lg p-1 hover:bg-white/70"
+                    >
+                        <X size={16} />
+                    </button>
                 </div>
             )}
 
+            {/* Health note */}
             <div className="rounded-2xl bg-[#F2EEF6] p-5">
-                <div className="flex gap-3">
-                    <Info className="mt-1 shrink-0 text-[#62527A]" size={21} />
+                <div className="flex items-start gap-3">
+                    <CircleAlert className="mt-1 shrink-0 text-[#62527A]" size={20} />
                     <p className="text-sm leading-7 text-[#62527A]">
-                        یادآوری‌های این صفحه برای آموزش و پیگیری مراقبت‌ها
-                        هستند و جایگزین نسخه داکتر یا برنامه رسمی واکسین
-                        نمی‌شوند. در صورت علایم خطر، فوراً به مرکز صحی مراجعه
-                        کنید.
+                        یادآوری‌های این صفحه برای آموزش و پیگیری مراقبت‌ها هستند و
+                        جایگزین نسخه داکتر یا برنامه رسمی واکسین نمی‌شوند. در صورت
+                        مشاهده علایم خطر، فوراً به مرکز صحی مراجعه کنید.
                     </p>
                 </div>
             </div>
         </div>
     );
-}
-
-function HeartPulseIcon() {
-    return <Heart size={22} />;
 }
