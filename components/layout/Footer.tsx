@@ -159,7 +159,7 @@ export default function Footer() {
                         className="flex flex-col items-center justify-between gap-4 text-center sm:flex-row sm:text-right"
                     >
                         <p className="text-xs leading-7 text-white/50 sm:text-sm">
-                            © {new Date().getFullYear()} MADAR. تمام حقوق محفوظ است.
+                            © 2026 MADAR. تمام حقوق محفوظ است.
                         </p>
 
                         <p className="text-xs text-white/50 sm:text-sm">
