@@ -18,11 +18,13 @@ import {
     ShieldCheck,
     ChevronDown,
     MapPinned,
-    ArrowUpLeft,
     RefreshCw,
     Sparkles,
     Building2,
-    X,
+    Navigation,
+    Map,
+    LocateFixed,
+    AlertCircle,
 } from "lucide-react";
 
 const provinces = [
@@ -78,7 +80,7 @@ const specialties = [
     {
         value: "maternity",
         label: "شفاخانه و مرکز ولادی",
-        description: "خدمات مربوط به ولادت و مراقبت مادر",
+        description: "خدمات ولادت و مراقبت مادر",
         icon: Hospital,
     },
     {
@@ -105,6 +107,8 @@ type DoctorPlace = {
     rating: number | null;
     reviewCount: number | null;
     type: string;
+    latitude?: number | null;
+    longitude?: number | null;
 };
 
 type HealthProfile = {
@@ -131,25 +135,26 @@ export default function DoctorsPage() {
     const [profileLoaded, setProfileLoaded] = useState(false);
 
     const [results, setResults] = useState<DoctorPlace[]>([]);
+    const [selectedPlace, setSelectedPlace] =
+        useState<DoctorPlace | null>(null);
+
     const [loading, setLoading] = useState(false);
     const [searched, setSearched] = useState(false);
     const [error, setError] = useState("");
     const [fallbackUsed, setFallbackUsed] = useState(false);
-
-    const [provinceSearch, setProvinceSearch] = useState("");
-    const [showAllProvinces, setShowAllProvinces] = useState(false);
 
     const [lastSearch, setLastSearch] = useState<{
         province: string;
         specialty: string;
     } | null>(null);
 
+    // Load saved profile and province
     useEffect(() => {
         try {
-            const saved = localStorage.getItem(PROFILE_KEY);
+            const savedProfile = localStorage.getItem(PROFILE_KEY);
 
-            if (saved) {
-                const parsed = JSON.parse(saved) as HealthProfile;
+            if (savedProfile) {
+                const parsed = JSON.parse(savedProfile) as HealthProfile;
                 setProfile(parsed);
 
                 if (parsed.statuses?.includes("pregnant")) {
@@ -178,7 +183,7 @@ export default function DoctorsPage() {
                 setProvince(savedProvince);
             }
         } catch {
-            // در صورت خراب بودن اطلاعات ذخیره‌شده، صفحه همچنان کار می‌کند.
+            // Ignore invalid local storage data.
         } finally {
             setProfileLoaded(true);
         }
@@ -192,18 +197,15 @@ export default function DoctorsPage() {
         (item) => item.value === specialty
     );
 
-    const filteredProvinces = useMemo(() => {
-        const query = provinceSearch.trim();
+    const resultProvince = provinces.find(
+        (item) => item.value === lastSearch?.province
+    );
 
-        if (!query) return provinces;
+    const resultSpecialty = specialties.find(
+        (item) => item.value === lastSearch?.specialty
+    );
 
-        return provinces.filter((item) =>
-            item.label.includes(query)
-        );
-    }, [provinceSearch]);
-
-    const hasProfile = Boolean(profile?.statuses?.length);
-
+    // Personalized recommendation
     const recommendation = useMemo(() => {
         const statuses = profile?.statuses || [];
 
@@ -211,7 +213,7 @@ export default function DoctorsPage() {
             return {
                 title: "مراقبت دوران بارداری",
                 description:
-                    "برای پیگیری سلامت خود و جنین، جست‌وجوی متخصص نسایی و ولادی می‌تواند مناسب باشد.",
+                    "برای پیگیری سلامت خود و جنین، متخصص نسایی و ولادی را جست‌وجو کنید.",
                 specialty: "gynecologist",
                 icon: HeartPulse,
             };
@@ -221,7 +223,7 @@ export default function DoctorsPage() {
             return {
                 title: "مراقبت مادر و طفل",
                 description:
-                    "برای بررسی رشد و وضعیت صحی طفل، می‌توانید متخصص اطفال یا مرکز صحی را جست‌وجو کنید.",
+                    "برای بررسی رشد و وضعیت صحی طفل، متخصص اطفال می‌تواند کمک‌کننده باشد.",
                 specialty: "pediatrician",
                 icon: Baby,
             };
@@ -241,7 +243,7 @@ export default function DoctorsPage() {
             return {
                 title: "آمادگی پیش از بارداری",
                 description:
-                    "برای بررسی وضعیت صحت و آمادگی پیش از بارداری، با متخصص نسایی و ولادی مشوره کنید.",
+                    "برای بررسی وضعیت صحت و آمادگی پیش از بارداری با متخصص مشوره کنید.",
                 specialty: "gynecologist",
                 icon: HeartPulse,
             };
@@ -250,7 +252,41 @@ export default function DoctorsPage() {
         return null;
     }, [profile]);
 
-    const handleSearch = async (event?: FormEvent<HTMLFormElement>) => {
+    // Select a map search query
+    const mapQuery = useMemo(() => {
+        if (selectedPlace) {
+            return `${selectedPlace.name}, ${selectedPlace.address}, Afghanistan`;
+        }
+
+        if (searched && lastSearch) {
+            const provinceName =
+                provinces.find(
+                    (item) => item.value === lastSearch.province
+                )?.label || lastSearch.province;
+
+            const specialtyName =
+                specialties.find(
+                    (item) => item.value === lastSearch.specialty
+                )?.label || "مرکز صحی";
+
+            return `${specialtyName} ${provinceName} Afghanistan`;
+        }
+
+        return "Hospitals and health centers Afghanistan";
+    }, [selectedPlace, searched, lastSearch]);
+
+    const mapUrl = useMemo(
+        () =>
+            `https://www.google.com/maps?q=${encodeURIComponent(
+                mapQuery
+            )}&output=embed`,
+        [mapQuery]
+    );
+
+    // Search API
+    const handleSearch = async (
+        event?: FormEvent<HTMLFormElement>
+    ) => {
         event?.preventDefault();
 
         if (loading) return;
@@ -258,6 +294,7 @@ export default function DoctorsPage() {
         setLoading(true);
         setError("");
         setResults([]);
+        setSelectedPlace(null);
         setSearched(false);
         setFallbackUsed(false);
 
@@ -289,9 +326,10 @@ export default function DoctorsPage() {
                 : [];
 
             setResults(places);
+            setSelectedPlace(places[0] || null);
             setFallbackUsed(Boolean(data.fallbackUsed));
-            setSearched(true);
             setLastSearch({ province, specialty });
+            setSearched(true);
         } catch (err) {
             setError(
                 err instanceof Error
@@ -305,6 +343,7 @@ export default function DoctorsPage() {
 
     const resetSearch = () => {
         setResults([]);
+        setSelectedPlace(null);
         setSearched(false);
         setError("");
         setFallbackUsed(false);
@@ -315,33 +354,36 @@ export default function DoctorsPage() {
         if (!recommendation) return;
 
         setSpecialty(recommendation.specialty);
+        resetSearch();
+
         window.scrollTo({
             top: 0,
             behavior: "smooth",
         });
     };
 
-    const resultProvince = provinces.find(
-        (item) => item.value === lastSearch?.province
-    );
+    const showPlaceOnMap = (place: DoctorPlace) => {
+        setSelectedPlace(place);
 
-    const resultSpecialty = specialties.find(
-        (item) => item.value === lastSearch?.specialty
-    );
+        document.getElementById("madar-doctors-map")?.scrollIntoView({
+            behavior: "smooth",
+            block: "center",
+        });
+    };
 
     return (
         <main
             dir="rtl"
             className="mx-auto max-w-7xl space-y-7 pb-10"
         >
-            {/* Header */}
+            {/* HEADER */}
             <section className="relative isolate overflow-hidden rounded-[30px] bg-[#62527A] px-6 py-8 text-white sm:px-9 sm:py-10">
                 <div className="pointer-events-none absolute -left-16 -top-20 h-64 w-64 rounded-full bg-white/[0.06] blur-2xl" />
                 <div className="pointer-events-none absolute -bottom-28 right-1/3 h-72 w-72 rounded-full bg-[#AFA0C8]/20 blur-3xl" />
 
                 <div className="relative flex flex-col justify-between gap-7 md:flex-row md:items-center">
                     <div className="max-w-2xl">
-                        <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-4 py-2 text-xs font-medium text-white/90">
+                        <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-4 py-2 text-xs font-medium">
                             <Stethoscope size={16} />
                             راهنمای خدمات صحی MADAR
                         </div>
@@ -352,54 +394,45 @@ export default function DoctorsPage() {
 
                         <p className="mt-4 max-w-xl text-sm leading-8 text-white/75 sm:text-base">
                             داکتران، شفاخانه‌ها و مراکز صحی را در ولایت
-                            خود جست‌وجو کنید و معلومات تماس و موقعیت آن‌ها
-                            را ببینید.
+                            خود پیدا کنید، موقعیت آن‌ها را روی نقشه ببینید
+                            و با آن‌ها تماس بگیرید.
                         </p>
 
-                        <div className="mt-6 flex flex-wrap items-center gap-3 text-xs text-white/70">
+                        <div className="mt-6 flex flex-wrap gap-4 text-xs text-white/70">
                             <span className="flex items-center gap-2">
                                 <MapPin size={15} />
-                                جست‌وجو در ولایت‌های افغانستان
+                                ولایت‌های افغانستان
                             </span>
-                            <span className="hidden h-1 w-1 rounded-full bg-white/50 sm:block" />
                             <span className="flex items-center gap-2">
-                                <ShieldCheck size={15} />
-                                معلومات از Google Maps
+                                <Map size={15} />
+                                نقشهٔ Google Maps
                             </span>
                         </div>
                     </div>
 
                     <div className="flex h-24 w-24 shrink-0 items-center justify-center self-start rounded-[28px] border border-white/15 bg-white/10 md:h-32 md:w-32 md:self-center">
-                        <Hospital
-                            className="text-white"
-                            size={55}
-                            strokeWidth={1.4}
-                        />
+                        <Hospital size={55} strokeWidth={1.4} />
                     </div>
                 </div>
             </section>
 
-            {/* Recommendation */}
+            {/* RECOMMENDATION */}
             {profileLoaded && recommendation && (
-                <section className="relative overflow-hidden rounded-[24px] border border-[#E8E1ED] bg-[#F7F3FA] p-5 sm:p-6">
+                <section className="rounded-[24px] border border-[#E8E1ED] bg-[#F7F3FA] p-5 sm:p-6">
                     <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
-                        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-white text-[#62527A] shadow-sm">
+                        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-white text-[#62527A]">
                             <Sparkles size={23} />
                         </div>
 
                         <div className="min-w-0 flex-1">
-                            <div className="mb-1 flex flex-wrap items-center gap-2">
-                                <h2 className="font-bold text-[#302B36]">
-                                    پیشنهاد مناسب شما
-                                </h2>
-                                <span className="rounded-full bg-white px-3 py-1 text-[10px] font-medium text-[#62527A]">
-                                    بر اساس وضعیت ثبت‌شده
-                                </span>
-                            </div>
+                            <h2 className="font-bold text-[#302B36]">
+                                پیشنهاد مناسب شما
+                            </h2>
 
-                            <p className="text-sm font-semibold text-[#62527A]">
+                            <p className="mt-2 text-sm font-semibold text-[#62527A]">
                                 {recommendation.title}
                             </p>
+
                             <p className="mt-1 text-sm leading-7 text-gray-600">
                                 {recommendation.description}
                             </p>
@@ -408,16 +441,16 @@ export default function DoctorsPage() {
                         <button
                             type="button"
                             onClick={chooseRecommendation}
-                            className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-[#62527A] px-4 py-3 text-sm font-semibold text-white transition hover:bg-[#514263]"
+                            className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#62527A] px-4 py-3 text-sm font-semibold text-white transition hover:bg-[#514263]"
                         >
                             انتخاب تخصص
-                            <ArrowUpLeft size={16} />
+                            <Navigation size={16} />
                         </button>
                     </div>
                 </section>
             )}
 
-            {/* Search form */}
+            {/* SEARCH FORM */}
             <section className="overflow-hidden rounded-[28px] border border-[#EEE9F1] bg-white shadow-sm">
                 <div className="border-b border-[#F0ECF3] px-5 py-5 sm:px-7">
                     <div className="flex items-center gap-3">
@@ -430,7 +463,7 @@ export default function DoctorsPage() {
                                 جست‌وجوی خدمات صحی
                             </h2>
                             <p className="mt-1 text-xs text-gray-500">
-                                ولایت و نوع خدمات مورد نیاز را انتخاب کنید.
+                                ولایت و نوع خدمات مورد نیاز خود را انتخاب کنید.
                             </p>
                         </div>
                     </div>
@@ -438,7 +471,7 @@ export default function DoctorsPage() {
 
                 <form onSubmit={handleSearch} className="p-5 sm:p-7">
                     <div className="grid gap-6 md:grid-cols-2">
-                        {/* Province */}
+                        {/* PROVINCE */}
                         <div>
                             <label className="mb-2 block text-sm font-semibold text-[#302B36]">
                                 ولایت محل زندگی
@@ -452,6 +485,7 @@ export default function DoctorsPage() {
 
                                 <select
                                     value={province}
+                                    disabled={loading}
                                     onChange={(event) => {
                                         setProvince(event.target.value);
                                         resetSearch();
@@ -475,11 +509,11 @@ export default function DoctorsPage() {
                             </div>
 
                             <p className="mt-2 text-xs text-gray-400">
-                                ولایت مورد نظر خود را انتخاب کنید.
+                                {selectedProvince?.label}، افغانستان
                             </p>
                         </div>
 
-                        {/* Specialty */}
+                        {/* SPECIALTY */}
                         <div>
                             <label className="mb-2 block text-sm font-semibold text-[#302B36]">
                                 نوع داکتر یا مرکز صحی
@@ -493,6 +527,7 @@ export default function DoctorsPage() {
 
                                 <select
                                     value={specialty}
+                                    disabled={loading}
                                     onChange={(event) => {
                                         setSpecialty(event.target.value);
                                         resetSearch();
@@ -521,14 +556,13 @@ export default function DoctorsPage() {
                         </div>
                     </div>
 
-                    {/* Selected specialty */}
                     {selectedSpecialty && (
                         <div className="mt-6 flex items-center gap-3 rounded-2xl border border-[#EAE4EF] bg-[#F8F5FA] p-4">
                             <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white text-[#62527A]">
                                 <selectedSpecialty.icon size={22} />
                             </div>
 
-                            <div className="min-w-0">
+                            <div>
                                 <p className="text-sm font-bold text-[#302B36]">
                                     {selectedSpecialty.label}
                                 </p>
@@ -539,11 +573,11 @@ export default function DoctorsPage() {
                         </div>
                     )}
 
-                    <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center">
+                    <div className="mt-6 flex flex-col gap-3 sm:flex-row">
                         <button
                             type="submit"
                             disabled={loading}
-                            className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#62527A] px-7 py-3.5 text-sm font-bold text-white shadow-sm transition hover:bg-[#514263] disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
+                            className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[#62527A] px-7 py-3.5 text-sm font-bold text-white shadow-sm transition hover:bg-[#514263] disabled:cursor-not-allowed disabled:opacity-60"
                         >
                             {loading ? (
                                 <>
@@ -575,22 +609,25 @@ export default function DoctorsPage() {
 
                     {error && (
                         <div className="mt-5 flex items-start gap-3 rounded-xl border border-red-100 bg-red-50 p-4 text-sm leading-7 text-red-700">
-                            <Info className="mt-1 shrink-0" size={18} />
+                            <AlertCircle
+                                className="mt-1 shrink-0"
+                                size={18}
+                            />
                             <p>{error}</p>
                         </div>
                     )}
                 </form>
             </section>
 
-            {/* Search results */}
+            {/* RESULTS */}
             {searched && (
                 <section className="space-y-5">
                     <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
                         <div>
-                            <div className="mb-2 flex items-center gap-2 text-xs font-medium text-[#8E829D]">
+                            <div className="mb-2 flex items-center gap-2 text-xs text-[#8E829D]">
                                 <span>نتایج جست‌وجو</span>
-                                <span className="h-1 w-1 rounded-full bg-[#AFA0C8]" />
-                                <span>Google Maps</span>
+                                <span>•</span>
+                                <span>Google Places</span>
                             </div>
 
                             <h2 className="text-xl font-bold text-[#302B36]">
@@ -611,18 +648,92 @@ export default function DoctorsPage() {
 
                     {fallbackUsed && results.length > 0 && (
                         <div className="flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4">
-                            <Info
-                                className="mt-1 shrink-0 text-amber-700"
-                                size={19}
-                            />
+                            <Info className="mt-1 shrink-0 text-amber-700" size={19} />
                             <p className="text-sm leading-7 text-amber-900">
                                 نتیجهٔ دقیق برای تخصص انتخاب‌شده پیدا نشد؛
-                                بنابراین مراکز صحی عمومی این ولایت نمایش
-                                داده شده‌اند.
+                                بنابراین مراکز صحی عمومی این ولایت نمایش داده شده‌اند.
                             </p>
                         </div>
                     )}
 
+                    {/* INTERACTIVE MAP */}
+                    {results.length > 0 && (
+                        <section
+                            id="madar-doctors-map"
+                            className="overflow-hidden rounded-[26px] border border-[#E8E1ED] bg-white shadow-sm"
+                        >
+                            <div className="flex flex-col gap-3 border-b border-[#F0ECF3] p-5 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+                                <div className="flex items-center gap-3">
+                                    <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#F2EEF6] text-[#62527A]">
+                                        <MapPinned size={22} />
+                                    </div>
+
+                                    <div>
+                                        <h2 className="font-bold text-[#302B36]">
+                                            نقشهٔ مراکز صحی
+                                        </h2>
+                                        <p className="mt-1 text-xs text-gray-500">
+                                            موقعیت مرکز انتخاب‌شده را مشاهده کنید.
+                                        </p>
+                                    </div>
+                                </div>
+
+                                {selectedPlace && (
+                                    <a
+                                        href={
+                                            selectedPlace.mapsUrl ||
+                                            `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
+                                                `${selectedPlace.name}, ${selectedPlace.address}, Afghanistan`
+                                            )}`
+                                        }
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="inline-flex items-center justify-center gap-2 rounded-xl border border-[#E8E2EC] px-4 py-2.5 text-xs font-semibold text-[#62527A] transition hover:bg-[#F7F3FA]"
+                                    >
+                                        <ExternalLink size={15} />
+                                        بازکردن در Google Maps
+                                    </a>
+                                )}
+                            </div>
+
+                            {selectedPlace && (
+                                <div className="flex items-center gap-3 bg-[#F8F5FA] px-5 py-3">
+                                    <LocateFixed size={19} className="shrink-0 text-[#62527A]" />
+                                    <div className="min-w-0">
+                                        <p className="truncate text-sm font-bold text-[#302B36]">
+                                            {selectedPlace.name}
+                                        </p>
+                                        <p className="mt-1 truncate text-xs text-gray-500">
+                                            {selectedPlace.address}
+                                        </p>
+                                    </div>
+                                </div>
+                            )}
+
+                            <div className="relative h-[320px] bg-[#F2EEF6] sm:h-[430px]">
+                                <iframe
+                                    key={mapUrl}
+                                    src={mapUrl}
+                                    title="نقشه مراکز صحی MADAR"
+                                    width="100%"
+                                    height="100%"
+                                    style={{
+                                        border: 0,
+                                        display: "block",
+                                    }}
+                                    loading="lazy"
+                                    referrerPolicy="no-referrer-when-downgrade"
+                                    allowFullScreen
+                                />
+                            </div>
+
+                            <div className="border-t border-[#F0ECF3] px-5 py-3 text-xs leading-6 text-gray-500">
+                                برای مشاهدهٔ موقعیت یک مرکز دیگر، دکمهٔ «نمایش روی نقشه» را در کارت همان مرکز انتخاب کنید.
+                            </div>
+                        </section>
+                    )}
+
+                    {/* EMPTY RESULTS */}
                     {results.length === 0 ? (
                         <div className="rounded-[26px] border border-[#EEE9F1] bg-white px-6 py-12 text-center">
                             <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-[#F2EEF6] text-[#AFA0C8]">
@@ -634,9 +745,8 @@ export default function DoctorsPage() {
                             </h3>
 
                             <p className="mx-auto mt-2 max-w-md text-sm leading-8 text-gray-500">
-                                برای این جست‌وجو معلوماتی پیدا نشد. می‌توانید
-                                نوع مرکز صحی را تغییر دهید یا ولایت دیگری را
-                                انتخاب کنید.
+                                برای این جست‌وجو معلوماتی پیدا نشد.
+                                می‌توانید نوع مرکز صحی یا ولایت را تغییر دهید.
                             </p>
 
                             <button
@@ -644,116 +754,128 @@ export default function DoctorsPage() {
                                 onClick={resetSearch}
                                 className="mt-5 inline-flex items-center gap-2 rounded-xl bg-[#62527A] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#514263]"
                             >
-                                جست‌وجوی دوباره
                                 <RefreshCw size={16} />
+                                جست‌وجوی دوباره
                             </button>
                         </div>
                     ) : (
-                        <div className="grid gap-5 md:grid-cols-2">
-                            {results.map((place, index) => (
-                                <article
-                                    key={place.id || `${place.name}-${index}`}
-                                    className="group flex h-full flex-col rounded-[24px] border border-[#EEE9F1] bg-white p-5 transition duration-300 hover:-translate-y-1 hover:border-[#D9CDE4] hover:shadow-lg hover:shadow-[#62527A]/5 sm:p-6"
-                                >
-                                    <div className="flex items-start gap-3">
-                                        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[#F2EEF6] text-[#62527A] transition group-hover:bg-[#62527A] group-hover:text-white">
-                                            <Hospital size={23} />
-                                        </div>
+                        <>
+                            {/* RESULTS CARDS */}
+                            <div className="grid gap-5 md:grid-cols-2">
+                                {results.map((place, index) => {
+                                    const isSelected =
+                                        selectedPlace?.id === place.id;
 
-                                        <div className="min-w-0 flex-1">
-                                            <h3 className="font-bold leading-7 text-[#302B36]">
-                                                {place.name}
-                                            </h3>
+                                    return (
+                                        <article
+                                            key={place.id || `${place.name}-${index}`}
+                                            className={`group flex h-full flex-col rounded-[24px] border bg-white p-5 transition duration-300 sm:p-6 ${isSelected
+                                                    ? "border-[#AFA0C8] shadow-md shadow-[#62527A]/5"
+                                                    : "border-[#EEE9F1] hover:border-[#D9CDE4] hover:shadow-lg hover:shadow-[#62527A]/5"
+                                                }`}
+                                        >
+                                            <div className="flex items-start gap-3">
+                                                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[#F2EEF6] text-[#62527A] transition group-hover:bg-[#62527A] group-hover:text-white">
+                                                    <Hospital size={23} />
+                                                </div>
 
-                                            <span className="mt-2 inline-flex rounded-full bg-[#F7F3FA] px-3 py-1 text-xs text-[#62527A]">
-                                                {place.type || "مرکز صحی"}
-                                            </span>
-                                        </div>
-                                    </div>
+                                                <div className="min-w-0 flex-1">
+                                                    <h3 className="font-bold leading-7 text-[#302B36]">
+                                                        {place.name}
+                                                    </h3>
 
-                                    <div className="mt-5 space-y-3">
-                                        <div className="flex items-start gap-2.5 text-sm leading-7 text-gray-500">
-                                            <MapPin
-                                                className="mt-1 shrink-0 text-[#9EB7A5]"
-                                                size={17}
-                                            />
-                                            <span>{place.address || "آدرس ثبت نشده است."}</span>
-                                        </div>
-
-                                        {place.phone && (
-                                            <a
-                                                href={`tel:${place.phone}`}
-                                                className="flex items-center gap-2 text-sm text-[#62527A] transition hover:text-[#302B36]"
-                                                dir="ltr"
-                                            >
-                                                <Phone size={16} />
-                                                <span>{place.phone}</span>
-                                            </a>
-                                        )}
-
-                                        {place.rating !== null &&
-                                            place.rating !== undefined && (
-                                                <div className="flex items-center gap-2 text-sm text-gray-500">
-                                                    <Star
-                                                        size={16}
-                                                        className="text-amber-500"
-                                                        fill="currentColor"
-                                                    />
-                                                    <span>
-                                                        {place.rating} از ۵
-                                                        {place.reviewCount !== null &&
-                                                            place.reviewCount !== undefined
-                                                            ? ` · ${place.reviewCount} نظر`
-                                                            : ""}
+                                                    <span className="mt-2 inline-flex rounded-full bg-[#F7F3FA] px-3 py-1 text-xs text-[#62527A]">
+                                                        {place.type || "مرکز صحی"}
                                                     </span>
                                                 </div>
-                                            )}
-                                    </div>
+                                            </div>
 
-                                    <div className="mt-auto flex flex-wrap gap-2 border-t border-[#F0ECF3] pt-5">
-                                        {place.mapsUrl && (
-                                            <a
-                                                href={place.mapsUrl}
-                                                target="_blank"
-                                                rel="noopener noreferrer"
-                                                className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-[#62527A] px-3 py-3 text-xs font-semibold text-white transition hover:bg-[#514263] sm:flex-none sm:px-4 sm:text-sm"
-                                            >
-                                                <MapPinned size={16} />
-                                                موقعیت روی نقشه
-                                                <ExternalLink size={13} />
-                                            </a>
-                                        )}
+                                            <div className="mt-5 space-y-3">
+                                                <div className="flex items-start gap-2.5 text-sm leading-7 text-gray-500">
+                                                    <MapPin
+                                                        className="mt-1 shrink-0 text-[#9EB7A5]"
+                                                        size={17}
+                                                    />
+                                                    <span>
+                                                        {place.address || "آدرس ثبت نشده است."}
+                                                    </span>
+                                                </div>
 
-                                        {place.phone && (
-                                            <a
-                                                href={`tel:${place.phone}`}
-                                                className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl border border-[#E8E2EC] px-3 py-3 text-xs font-semibold text-[#62527A] transition hover:bg-[#F7F3FA] sm:flex-none sm:px-4 sm:text-sm"
-                                            >
-                                                <Phone size={16} />
-                                                تماس
-                                            </a>
-                                        )}
+                                                {place.phone && (
+                                                    <a
+                                                        href={`tel:${place.phone}`}
+                                                        dir="ltr"
+                                                        className="flex items-center gap-2 text-sm text-[#62527A] hover:text-[#302B36]"
+                                                    >
+                                                        <Phone size={16} />
+                                                        {place.phone}
+                                                    </a>
+                                                )}
 
-                                        {place.website && (
-                                            <a
-                                                href={place.website}
-                                                target="_blank"
-                                                rel="noopener noreferrer"
-                                                className="inline-flex items-center justify-center gap-2 rounded-xl border border-[#E8E2EC] px-3 py-3 text-xs font-semibold text-[#62527A] transition hover:bg-[#F7F3FA]"
-                                            >
-                                                <Globe size={16} />
-                                                وب‌سایت
-                                            </a>
-                                        )}
-                                    </div>
-                                </article>
-                            ))}
-                        </div>
+                                                {place.rating != null && (
+                                                    <div className="flex items-center gap-2 text-sm text-gray-500">
+                                                        <Star
+                                                            size={16}
+                                                            className="text-amber-500"
+                                                            fill="currentColor"
+                                                        />
+                                                        <span>
+                                                            {place.rating} از ۵
+                                                            {place.reviewCount != null
+                                                                ? ` · ${place.reviewCount} نظر`
+                                                                : ""}
+                                                        </span>
+                                                    </div>
+                                                )}
+                                            </div>
+
+                                            <div className="mt-auto flex flex-wrap gap-2 border-t border-[#F0ECF3] pt-5">
+                                                <button
+                                                    type="button"
+                                                    onClick={() => showPlaceOnMap(place)}
+                                                    className={`inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl px-3 py-3 text-xs font-semibold transition sm:text-sm ${isSelected
+                                                            ? "bg-[#302B36] text-white"
+                                                            : "bg-[#62527A] text-white hover:bg-[#514263]"
+                                                        }`}
+                                                >
+                                                    <MapPinned size={16} />
+                                                    {isSelected
+                                                        ? "موقعیت انتخاب‌شده"
+                                                        : "نمایش روی نقشه"}
+                                                </button>
+
+                                                {place.phone && (
+                                                    <a
+                                                        href={`tel:${place.phone}`}
+                                                        className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-[#E8E2EC] px-4 py-3 text-xs font-semibold text-[#62527A] transition hover:bg-[#F7F3FA] sm:text-sm"
+                                                    >
+                                                        <Phone size={16} />
+                                                        تماس
+                                                    </a>
+                                                )}
+
+                                                {place.website && (
+                                                    <a
+                                                        href={place.website}
+                                                        target="_blank"
+                                                        rel="noopener noreferrer"
+                                                        className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-[#E8E2EC] px-4 py-3 text-xs font-semibold text-[#62527A] transition hover:bg-[#F7F3FA] sm:text-sm"
+                                                    >
+                                                        <Globe size={16} />
+                                                        وب‌سایت
+                                                    </a>
+                                                )}
+                                            </div>
+                                        </article>
+                                    );
+                                })}
+                            </div>
+                        </>
                     )}
                 </section>
             )}
 
-            {/* Initial state */}
+            {/* INITIAL STATE */}
             {!searched && !loading && !error && (
                 <section className="rounded-[26px] border border-dashed border-[#DCD3E5] bg-[#FBF9FC] px-6 py-10 text-center">
                     <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-white text-[#62527A] shadow-sm">
@@ -765,13 +887,13 @@ export default function DoctorsPage() {
                     </h2>
 
                     <p className="mx-auto mt-2 max-w-md text-sm leading-8 text-gray-500">
-                        ولایت و تخصص مورد نظر را انتخاب کرده و دکمهٔ
-                        جست‌وجو را بزنید تا مراکز صحی موجود نمایش داده شوند.
+                        ولایت و تخصص مورد نظر را انتخاب کنید تا مراکز صحی
+                        و موقعیت آن‌ها روی نقشه نمایش داده شوند.
                     </p>
                 </section>
             )}
 
-            {/* Trust and safety */}
+            {/* TRUST SECTION */}
             <section className="rounded-[24px] border border-[#EEE9F1] bg-white p-5 sm:p-6">
                 <div className="flex items-start gap-3">
                     <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#F2EEF6] text-[#62527A]">
@@ -787,24 +909,24 @@ export default function DoctorsPage() {
                             پیش از مراجعه، با مرکز صحی تماس بگیرید و درباره
                             حضور داکتر متخصص، ساعات کاری، هزینهٔ معاینه و
                             خدمات موجود معلومات بگیرید. معلومات و امتیازهای
-                            نمایش‌داده‌شده از Google Maps دریافت می‌شوند و
-                            تأییدکنندهٔ تخصص یا کیفیت خدمات طبی نیستند.
+                            Google Maps تأییدکنندهٔ تخصص یا کیفیت خدمات طبی نیستند.
                         </p>
                     </div>
                 </div>
             </section>
 
-            <section className="rounded-[22px] bg-[#F2EEF6] p-5">
+            {/* EMERGENCY NOTICE */}
+            <section className="rounded-[22px] border border-[#E8E1ED] bg-[#F2EEF6] p-5">
                 <div className="flex items-start gap-3">
                     <Info
                         className="mt-1 shrink-0 text-[#62527A]"
                         size={21}
                     />
+
                     <p className="text-sm leading-8 text-[#62527A]">
                         اگر علایم خطر مانند خون‌ریزی شدید، تشنج، دشواری
-                        تنفس یا بی‌حالی شدید وجود دارد، جست‌وجوی آنلاین را
-                        منتظر نمانید؛ فوراً به نزدیک‌ترین مرکز عاجل صحی
-                        مراجعه کنید.
+                        تنفس یا بی‌حالی شدید وجود دارد، منتظر جست‌وجوی آنلاین
+                        نمانید؛ فوراً به نزدیک‌ترین مرکز عاجل صحی مراجعه کنید.
                     </p>
                 </div>
             </section>

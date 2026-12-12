@@ -1,11 +1,13 @@
 
+"use client";
+
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
     Heart,
     ArrowLeft,
     BookOpen,
     Calculator,
-    Stethoscope,
     MessageCircle,
     ShieldCheck,
 } from "lucide-react";
@@ -41,6 +43,12 @@ const serviceLinks = [
 ];
 
 export default function Footer() {
+    const [currentYear, setCurrentYear] = useState<number | null>(null);
+
+    useEffect(() => {
+        setCurrentYear(new Date().getFullYear());
+    }, []);
+
     return (
         <footer className="bg-[#302B36] text-white">
             {/* Main Footer */}
@@ -59,6 +67,7 @@ export default function Footer() {
                             <span className="text-3xl font-extrabold leading-none text-white">
                                 مادر
                             </span>
+
                             <span className="mt-2 text-[10px] font-bold tracking-[3px] text-[#AFA0C8]">
                                 MADAR
                             </span>
@@ -144,6 +153,7 @@ export default function Footer() {
                                 size={22}
                                 className="mt-1 shrink-0 text-[#9EB7A5]"
                             />
+
                             <p className="text-xs leading-7 text-white/60">
                                 معلومات این اپلیکیشن جنبه آموزشی دارد و
                                 جایگزین معاینه و مشوره متخصص صحی نیست.
@@ -159,7 +169,7 @@ export default function Footer() {
                         className="flex flex-col items-center justify-between gap-4 text-center sm:flex-row sm:text-right"
                     >
                         <p className="text-xs leading-7 text-white/50 sm:text-sm">
-                            © {new Date().getFullYear()} MADAR. تمام حقوق محفوظ است.
+                            © {currentYear ?? ""} MADAR. تمام حقوق محفوظ است.
                         </p>
 
                         <p className="text-xs text-white/50 sm:text-sm">
